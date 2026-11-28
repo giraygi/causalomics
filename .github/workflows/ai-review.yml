@@ -38,6 +38,7 @@ jobs:
           python3 - << 'EOF'
           import json
           import os
+          import time
           import urllib.error
           import urllib.request
 
@@ -85,12 +86,24 @@ jobs:
               },
           )
 
-          try:
-              with urllib.request.urlopen(req, timeout=90) as resp:
-                  result = json.loads(resp.read().decode("utf-8"))
-          except urllib.error.HTTPError as e:
-              print("Gemini API error:", e.read().decode("utf-8", errors="replace"))
-              raise
+          max_attempts = 5
+          retryable_statuses = {429, 500, 502, 503, 504}
+          for attempt in range(max_attempts):
+              try:
+                  with urllib.request.urlopen(req, timeout=90) as resp:
+                      result = json.loads(resp.read().decode("utf-8"))
+                  break
+              except urllib.error.HTTPError as e:
+                  if e.code not in retryable_statuses or attempt == max_attempts - 1:
+                      print("Gemini API error:", e.read().decode("utf-8", errors="replace"))
+                      raise
+                  delay = min(2 ** (attempt + 1), 30)
+                  print(
+                      f"Gemini API returned HTTP {e.code}; retrying in {delay}s "
+                      f"(attempt {attempt + 2}/{max_attempts})."
+                  )
+                  e.close()
+                  time.sleep(delay)
 
           if not isinstance(result, dict):
               raise RuntimeError("Gemini returned an unexpected response payload.")
