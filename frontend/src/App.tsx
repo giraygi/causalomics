@@ -65,7 +65,11 @@ export default function App() {
           <AnalysisView analysis={analysis} onAnalysisChange={setAnalysis} />
         </div>
         <div hidden={tab !== "network"}>
-          <NetworkView analysis={analysis} visible={tab === "network"} />
+          <NetworkView
+            analysis={analysis}
+            onAnalysisChange={setAnalysis}
+            visible={tab === "network"}
+          />
         </div>
       </main>
     </div>
