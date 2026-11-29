@@ -20,7 +20,7 @@ export default function NetworkView({ analysis, visible }: Props) {
   const [selected, setSelected] = useState<NetworkNode | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchMessage, setSearchMessage] = useState("");
-  const [showLabels, setShowLabels] = useState(false);
+  const [showLabels, setShowLabels] = useState(true);
   const [networkDataOpen, setNetworkDataOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
