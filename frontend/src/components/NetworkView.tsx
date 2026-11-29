@@ -128,7 +128,9 @@ export default function NetworkView({ analysis, visible }: Props) {
     const graphNode = cy.getElementById(nodeId);
     if (graphNode.empty()) return;
 
+    cy.nodes().unselect();
     cy.nodes().removeClass("search-match");
+    graphNode.select();
     graphNode.addClass("search-match");
     cy.animate(
       {
@@ -161,7 +163,12 @@ export default function NetworkView({ analysis, visible }: Props) {
 
   function zoomNetwork(factor: number) {
     const cy = cyRef.current;
-    if (cy) cy.zoom(Math.min(Math.max(cy.zoom() * factor, cy.minZoom()), cy.maxZoom()));
+    if (cy) {
+      cy.zoom({
+        level: Math.min(Math.max(cy.zoom() * factor, cy.minZoom()), cy.maxZoom()),
+        renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
+      });
+    }
   }
 
   // (re)draw the graph whenever new network data arrives
@@ -200,7 +207,7 @@ export default function NetworkView({ analysis, visible }: Props) {
           },
         },
         {
-          selector: "node.show-labels, node:selected, node.search-match, node:hover",
+          selector: "node.show-labels, node:selected, node.search-match, node.hovered",
           style: { label: "data(id)" },
         },
         {
@@ -238,6 +245,8 @@ export default function NetworkView({ analysis, visible }: Props) {
       cy.nodes().removeClass("search-match");
       setSelected(network.nodes.find((n) => n.id === id) ?? null);
     });
+    cy.on("mouseover", "node", (evt) => evt.target.addClass("hovered"));
+    cy.on("mouseout", "node", (evt) => evt.target.removeClass("hovered"));
     cy.on("tap", (evt) => {
       if (evt.target === cy) {
         cy.nodes().removeClass("search-match");
@@ -465,6 +474,7 @@ export default function NetworkView({ analysis, visible }: Props) {
             {network && network.nodes.length > 0 && (
               <details
                 className="network-data"
+                open={networkDataOpen}
                 onToggle={(event) => setNetworkDataOpen(event.currentTarget.open)}
               >
                 <summary>
