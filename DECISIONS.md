@@ -9,3 +9,4 @@
 - Decision — Require the AI reviewer to emit the merge-ready sentence only when there are no actionable issues or worthwhile improvements.
 - Decision — Fail AI review visibly when its API secret is missing instead of reporting an apparently successful no-op workflow.
 - Decision — Keep the interface refresh CSS-first and dependency-free so responsive styling can improve without changing established workflows.
+- Decision — Keep Cytoscape’s built-in CoSE layout and add accessible controls and graph data lists instead of introducing a visualization plugin.

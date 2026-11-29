@@ -18,6 +18,10 @@ export default function NetworkView({ analysis, visible }: Props) {
   const [minAbsLfc, setMinAbsLfc] = useState(1);
   const [network, setNetwork] = useState<Network | null>(null);
   const [selected, setSelected] = useState<NetworkNode | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchMessage, setSearchMessage] = useState("");
+  const [showLabels, setShowLabels] = useState(false);
+  const [networkDataOpen, setNetworkDataOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,6 +67,9 @@ export default function NetworkView({ analysis, visible }: Props) {
   useEffect(() => {
     setNetwork(null);
     setSelected(null);
+    setSearchQuery("");
+    setSearchMessage("");
+    setNetworkDataOpen(false);
     setEdgeFile(null);
     setEdgeListName("");
     setEdgeLists([]);
@@ -101,6 +108,9 @@ export default function NetworkView({ analysis, visible }: Props) {
     setBusy(true);
     setError(null);
     setSelected(null);
+    setSearchQuery("");
+    setSearchMessage("");
+    setNetworkDataOpen(false);
     try {
       setNetwork(await api.getNetwork(analysis.id, edgeListId, padj, minAbsLfc));
     } catch (err) {
@@ -108,6 +118,50 @@ export default function NetworkView({ analysis, visible }: Props) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function focusNode(nodeId: string) {
+    const nodeData = network?.nodes.find((node) => node.id === nodeId);
+    const cy = cyRef.current;
+    if (!nodeData || !cy) return;
+
+    const graphNode = cy.getElementById(nodeId);
+    if (graphNode.empty()) return;
+
+    cy.nodes().removeClass("search-match");
+    graphNode.addClass("search-match");
+    cy.animate(
+      {
+        center: { eles: graphNode },
+        zoom: Math.min(Math.max(cy.zoom(), 1.2), cy.maxZoom()),
+      },
+      { duration: 350 },
+    );
+    setSelected(nodeData);
+    setSearchQuery(nodeId);
+    setSearchMessage(`Focused gene ${nodeId}.`);
+  }
+
+  function searchGene(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const query = searchQuery.trim().toLocaleLowerCase();
+    if (!query || !network) return;
+
+    const match =
+      network.nodes.find((node) => node.id.toLocaleLowerCase() === query) ??
+      network.nodes.find((node) => node.id.toLocaleLowerCase().startsWith(query)) ??
+      network.nodes.find((node) => node.id.toLocaleLowerCase().includes(query));
+
+    if (!match) {
+      setSearchMessage(`No gene matching "${searchQuery.trim()}" in the current network.`);
+      return;
+    }
+    focusNode(match.id);
+  }
+
+  function zoomNetwork(factor: number) {
+    const cy = cyRef.current;
+    if (cy) cy.zoom(Math.min(Math.max(cy.zoom() * factor, cy.minZoom()), cy.maxZoom()));
   }
 
   // (re)draw the graph whenever new network data arrives
@@ -132,35 +186,63 @@ export default function NetworkView({ analysis, visible }: Props) {
           selector: "node",
           style: {
             "background-color": "data(color)",
-            "border-width": 1,
-            "border-color": "#555",
-            label: "data(id)",
-            "font-size": 9,
+            "border-width": 1.5,
+            "border-color": "#ffffff",
+            color: "#28464e",
+            "font-size": 10,
+            "font-weight": 600,
+            "text-background-color": "#ffffff",
+            "text-background-opacity": 0.92,
             "text-valign": "bottom",
-            "text-margin-y": 3,
+            "text-margin-y": 4,
             width: 22,
             height: 22,
           },
         },
         {
+          selector: "node.show-labels, node:selected, node.search-match, node:hover",
+          style: { label: "data(id)" },
+        },
+        {
           selector: "edge",
           style: {
-            width: "mapData(score, 0, 1, 0.5, 4)",
-            "line-color": "#b8b8b8",
-            "curve-style": "haystack",
+            width: "mapData(score, 0, 1, 0.7, 3.5)",
+            "line-color": "#78979e",
+            opacity: 0.55,
+            "curve-style": "bezier",
+            "control-point-step-size": 28,
           },
         },
-        { selector: "node:selected", style: { "border-width": 3, "border-color": "#111" } },
+        {
+          selector: "node:selected",
+          style: { "border-width": 3, "border-color": "#17313a", "z-index": 10 },
+        },
+        {
+          selector: "node.search-match",
+          style: { "border-width": 4, "border-color": "#087f8c", "z-index": 20 },
+        },
       ],
-      layout: { name: "cose", animate: false, padding: 30, nodeRepulsion: () => 8000 },
+      layout: {
+        name: "cose",
+        animate: false,
+        padding: 48,
+        nodeRepulsion: () => 12000,
+        idealEdgeLength: () => 100,
+        edgeElasticity: () => 80,
+        gravity: 0.2,
+      },
       wheelSensitivity: 0.3,
     });
     cy.on("tap", "node", (evt) => {
       const id = evt.target.id();
+      cy.nodes().removeClass("search-match");
       setSelected(network.nodes.find((n) => n.id === id) ?? null);
     });
     cy.on("tap", (evt) => {
-      if (evt.target === cy) setSelected(null);
+      if (evt.target === cy) {
+        cy.nodes().removeClass("search-match");
+        setSelected(null);
+      }
     });
     cyRef.current = cy;
     return () => {
@@ -169,13 +251,21 @@ export default function NetworkView({ analysis, visible }: Props) {
     };
   }, [analysis?.id, analysis?.status, network]);
 
+  useEffect(() => {
+    cyRef.current?.nodes().toggleClass("show-labels", showLabels);
+  }, [network, showLabels]);
+
   // Cytoscape cannot measure a hidden container; refit when the tab becomes visible.
   useEffect(() => {
     if (visible && cyRef.current) {
       cyRef.current.resize();
-      cyRef.current.fit(undefined, 30);
+      cyRef.current.fit(undefined, 48);
     }
   }, [visible]);
+
+  function fitNetwork() {
+    cyRef.current?.fit(undefined, 48);
+  }
 
   const maxAbs = network?.max_abs_log2_fold_change ?? 0;
 
@@ -276,8 +366,75 @@ export default function NetworkView({ analysis, visible }: Props) {
             {network && network.nodes.length === 0 && (
               <p className="muted">No genes pass the current thresholds.</p>
             )}
+            {network && network.nodes.length > 0 && (
+              <>
+                <div className="network-toolbar">
+                  <form className="network-search" onSubmit={searchGene}>
+                    <label htmlFor="network-gene-search">Find a gene</label>
+                    <div className="row">
+                      <input
+                        id="network-gene-search"
+                        type="search"
+                        list="network-gene-options"
+                        value={searchQuery}
+                        onChange={(event) => {
+                          setSearchQuery(event.target.value);
+                          setSearchMessage("");
+                        }}
+                        placeholder="Search visible genes"
+                      />
+                      <datalist id="network-gene-options">
+                        {network.nodes.map((node) => (
+                          <option key={node.id} value={node.id} />
+                        ))}
+                      </datalist>
+                      <button type="submit">Focus</button>
+                    </div>
+                  </form>
+                  <div className="network-actions" role="group" aria-label="Network view controls">
+                    <button
+                      type="button"
+                      aria-label="Zoom out"
+                      title="Zoom out"
+                      onClick={() => zoomNetwork(0.8)}
+                    >
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Zoom in"
+                      title="Zoom in"
+                      onClick={() => zoomNetwork(1.25)}
+                    >
+                      +
+                    </button>
+                    <button type="button" onClick={fitNetwork}>
+                      Fit graph
+                    </button>
+                    <label className="inline network-label-toggle">
+                      <input
+                        type="checkbox"
+                        checked={showLabels}
+                        onChange={(event) => setShowLabels(event.target.checked)}
+                      />
+                      Show all labels
+                    </label>
+                  </div>
+                </div>
+                {searchMessage && (
+                  <p className="search-status" role="status">
+                    {searchMessage}
+                  </p>
+                )}
+              </>
+            )}
             <div className="network-wrap">
-              <div ref={containerRef} className="network" />
+              <div
+                ref={containerRef}
+                className="network"
+                role="img"
+                aria-label="Interactive gene interaction network. Use gene search or the accessible data list to explore genes and interactions."
+              />
               {network && network.nodes.length > 0 && (
                 <aside className="legend">
                   <div className="legend-title">log2 fold change</div>
@@ -305,6 +462,76 @@ export default function NetworkView({ analysis, visible }: Props) {
                 </aside>
               )}
             </div>
+            {network && network.nodes.length > 0 && (
+              <details
+                className="network-data"
+                onToggle={(event) => setNetworkDataOpen(event.currentTarget.open)}
+              >
+                <summary>
+                  Browse genes and interactions
+                  <span className="muted">
+                    {network.nodes.length} genes · {network.edges.length} interactions
+                  </span>
+                </summary>
+                {networkDataOpen && (
+                  <div className="network-data-grid">
+                    <section aria-labelledby="network-genes-heading">
+                      <h3 id="network-genes-heading">Genes</h3>
+                      <ul className="network-gene-list">
+                        {network.nodes.map((node) => (
+                          <li key={node.id}>
+                            <button
+                              type="button"
+                              className="network-gene-button"
+                              onClick={() => focusNode(node.id)}
+                              aria-label={`${node.id}, log2 fold change ${node.log2_fold_change.toFixed(2)}, adjusted p-value ${node.p_adjusted?.toExponential(2) ?? "not available"}. Focus in graph.`}
+                            >
+                              <span>{node.id}</span>
+                              <span className={node.log2_fold_change >= 0 ? "up" : "down"}>
+                                {node.log2_fold_change >= 0 ? "+" : ""}
+                                {node.log2_fold_change.toFixed(2)}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                    <section aria-labelledby="network-interactions-heading">
+                      <h3 id="network-interactions-heading">Interactions</h3>
+                      <div className="table-wrap network-interactions">
+                        <table>
+                          <caption>Interactions between significant genes</caption>
+                          <thead>
+                            <tr>
+                              <th scope="col">Gene A</th>
+                              <th scope="col">Gene B</th>
+                              <th scope="col">Score</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {network.edges.length === 0 ? (
+                              <tr>
+                                <td colSpan={3} className="muted">
+                                  No interactions between the visible genes.
+                                </td>
+                              </tr>
+                            ) : (
+                              network.edges.map((edge, index) => (
+                                <tr key={`${edge.source}-${edge.target}-${index}`}>
+                                  <td>{edge.source}</td>
+                                  <td>{edge.target}</td>
+                                  <td>{edge.score?.toFixed(3) ?? "–"}</td>
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  </div>
+                )}
+              </details>
+            )}
           </section>
         </>
       ) : (
