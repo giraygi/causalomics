@@ -30,8 +30,8 @@ jobs:
 
       - name: Run Gemini AI Review
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-4-hydrogen' }}
+          REVIEWER_API_KEY: ${{ secrets.REVIEWER_API_KEY }}
+          REVIEWER_MODEL: ${{ vars.REVIEWER_MODEL || 'gemini-4-hydrogen' }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
@@ -44,14 +44,14 @@ jobs:
           import urllib.error
           import urllib.request
 
-          api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+          api_key = os.environ.get("REVIEWER_API_KEY", "").strip()
           if not api_key:
-              print("Skipping AI review: GEMINI_API_KEY is unavailable.")
+              print("Skipping AI review: REVIEWER_API_KEY is unavailable.")
               raise SystemExit(0)
 
-          model = os.environ.get("GEMINI_MODEL", "").strip()
+          model = os.environ.get("REVIEWER_MODEL", "").strip()
           if not model:
-              raise RuntimeError("GEMINI_MODEL must not be empty.")
+              raise RuntimeError("REVIEWER_MODEL must not be empty.")
 
           with open("pr_diff.txt", "r", encoding="utf-8", errors="replace") as f:
               diff = f.read()
