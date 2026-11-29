@@ -33,6 +33,7 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<cytoscape.Core | null>(null);
   const preferredEdgeListIdRef = useRef<string | null>(null);
+  const edgeListRequestsRef = useRef(new Map<string, Promise<EdgeList[]>>());
   const activeAnalysisIdRef = useRef(analysis?.id);
   activeAnalysisIdRef.current = analysis?.id;
 
@@ -73,13 +74,35 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
     setExpandedAnalysisIds(analysis ? [analysis.id] : []);
   }, [analysis?.id]);
 
+  function requestEdgeLists(analysisId: string) {
+    const pending = edgeListRequestsRef.current.get(analysisId);
+    if (pending) return pending;
+
+    const request = api.listEdgeLists(analysisId);
+    edgeListRequestsRef.current.set(analysisId, request);
+    void request.then(
+      () => {
+        if (edgeListRequestsRef.current.get(analysisId) === request) {
+          edgeListRequestsRef.current.delete(analysisId);
+        }
+      },
+      () => {
+        if (edgeListRequestsRef.current.get(analysisId) === request) {
+          edgeListRequestsRef.current.delete(analysisId);
+        }
+      },
+    );
+    return request;
+  }
+
   async function loadEdgeLists(
     analysisId: string,
     preferredId?: string,
     isCurrent: () => boolean = () => true,
   ) {
+    setEdgeListsLoading((current) => ({ ...current, [analysisId]: true }));
     try {
-      const list = await api.listEdgeLists(analysisId);
+      const list = await requestEdgeLists(analysisId);
       if (!isCurrent()) return;
       setAnalysisEdgeLists((current) => ({ ...current, [analysisId]: list }));
       setEdgeListId((current) => {
@@ -88,6 +111,8 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
       });
     } catch (err) {
       if (isCurrent()) setError(errorMessage(err));
+    } finally {
+      setEdgeListsLoading((current) => ({ ...current, [analysisId]: false }));
     }
   }
 
@@ -97,7 +122,7 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
 
     setEdgeListsLoading((current) => ({ ...current, [analysisId]: true }));
     try {
-      const list = await api.listEdgeLists(analysisId);
+      const list = await requestEdgeLists(analysisId);
       setAnalysisEdgeLists((current) => ({ ...current, [analysisId]: list }));
     } catch (err) {
       setError(errorMessage(err));
@@ -129,6 +154,7 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
   useEffect(() => {
     if (!visible) return;
     if (!analysis || analysis.status !== "done") {
+      preferredEdgeListIdRef.current = null;
       setEdgeListId("");
       return;
     }
@@ -410,6 +436,7 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
                       type="button"
                       className="analysis-use-button"
                       aria-pressed={isSelectedAnalysis}
+                      disabled={isSelectedAnalysis}
                       onClick={() => selectAnalysisAndList(item)}
                     >
                       {isSelectedAnalysis ? "Selected analysis" : "Use this analysis"}
@@ -615,8 +642,12 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
               <div
                 ref={containerRef}
                 className="network"
-                role="img"
-                aria-label="Interactive gene interaction network. Use gene search or the accessible data list to explore genes and interactions."
+                role={network && network.nodes.length > 0 ? "img" : undefined}
+                aria-label={
+                  network && network.nodes.length > 0
+                    ? "Interactive gene interaction network. Use gene search or the accessible data list to explore genes and interactions."
+                    : undefined
+                }
               />
               {network && network.nodes.length > 0 && (
                 <aside className="legend">
