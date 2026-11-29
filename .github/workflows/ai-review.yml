@@ -68,6 +68,9 @@ jobs:
               "You are a senior software engineer reviewing a GitHub Pull Request. "
               "Provide a concise, constructive code review highlighting potential bugs, "
               "edge cases, security issues, and clean-code improvements. "
+              "If there are no actionable issues or worthwhile improvements, respond "
+              "exactly: \"No blocking findings; this appears merge-ready.\" Otherwise, "
+              "report only the findings and do not claim that the pull request is merge-ready. "
               + (
                   "The diff was truncated due to its size; clearly state that this review "
                   "covers only part of the changes. "

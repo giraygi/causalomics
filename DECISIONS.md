@@ -6,3 +6,4 @@
 - Decision — Scope newly uploaded interaction lists to the selected analysis while retaining unscoped lists as shared legacy data for compatibility.
 - Decision — Reject edge uploads only for failed analyses; keep queued/running uploads supported for the importer workflow.
 - Decision — Limit automatic dataset-load retries to five retries so persistent failures can be retried explicitly in the UI.
+- Decision — Require the AI reviewer to emit the merge-ready sentence only when there are no actionable issues or worthwhile improvements.
