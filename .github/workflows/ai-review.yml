@@ -46,8 +46,10 @@ jobs:
 
           api_key = os.environ.get("REVIEWER_API_KEY", "").strip()
           if not api_key:
-              print("Skipping AI review: REVIEWER_API_KEY is unavailable.")
-              raise SystemExit(0)
+              raise RuntimeError(
+                  "REVIEWER_API_KEY is unavailable; configure the repository secret "
+                  "before running AI review."
+              )
 
           model = os.environ.get("REVIEWER_MODEL", "").strip()
           if not model:
@@ -70,7 +72,8 @@ jobs:
               "edge cases, security issues, and clean-code improvements. "
               "If there are no actionable issues or worthwhile improvements, respond "
               "exactly: \"No blocking findings; this appears merge-ready.\" Otherwise, "
-              "report only the findings and do not claim that the pull request is merge-ready. "
+              "report only the findings and do not claim that the pull request is "
+              "merge-ready. Do not add a preamble or conclusion. "
               + (
                   "The diff was truncated due to its size; clearly state that this review "
                   "covers only part of the changes. "
@@ -82,7 +85,10 @@ jobs:
           )
 
           url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-          payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
+          payload = json.dumps({
+              "contents": [{"parts": [{"text": prompt}]}],
+              "generationConfig": {"temperature": 0},
+          }).encode("utf-8")
           req = urllib.request.Request(
               url,
               data=payload,
@@ -141,14 +147,15 @@ jobs:
           parts = content.get("parts", []) if isinstance(content, dict) else []
           if not isinstance(parts, list):
               raise RuntimeError("Gemini returned malformed review parts.")
-          review = next(
-              (
-                  part["text"]
-                  for part in parts
-                  if isinstance(part, dict) and isinstance(part.get("text"), str)
-              ),
-              None,
-          )
+          review = "".join(
+              part["text"]
+              for part in parts
+              if (
+                  isinstance(part, dict)
+                  and isinstance(part.get("text"), str)
+                  and not part.get("thought")
+              )
+          ).strip()
           if not review:
               raise RuntimeError("Gemini returned a candidate without review text.")
 
@@ -202,7 +209,9 @@ jobs:
                       for comment in comments
                       if isinstance(comment, dict)
                       and isinstance(comment.get("body"), str)
-                      and comment_marker in comment["body"]
+                      and comment["body"].startswith(comment_marker)
+                      and isinstance(comment.get("user"), dict)
+                      and comment["user"].get("login") == "github-actions[bot]"
                   ),
                   None,
               )
