@@ -3,7 +3,7 @@
   --bg: #f3f7f7;
   --card: #ffffff;
   --text: #17313a;
-  --muted: #687d83;
+  --muted: #53696f;
   --border: #dce7e7;
   --accent: #087f8c;
   --accent-dark: #066771;
@@ -207,7 +207,14 @@ select:focus {
   border-color: var(--accent);
   background: #fff;
   box-shadow: 0 0 0 3px rgb(8 127 140 / 10%);
-  outline: none;
+}
+
+@media (forced-colors: active) {
+  input:focus-visible,
+  select:focus-visible,
+  button:focus-visible {
+    outline-color: Highlight;
+  }
 }
 
 button {
@@ -259,19 +266,19 @@ button.tab {
 }
 
 button.tab.active {
-  color: var(--accent);
+  color: var(--accent-dark);
   background: var(--accent-soft);
   border-color: #d5ecea;
 }
 
 .tab-number {
-  color: #8ca2a6;
+  color: var(--muted);
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
 }
 
 .tab.active .tab-number {
-  color: var(--accent);
+  color: var(--accent-dark);
 }
 
 button.link {
@@ -375,16 +382,17 @@ td:first-child {
   text-align: left;
 }
 
-th.sortable {
-  position: sticky;
-  top: 0;
-  cursor: pointer;
-  user-select: none;
+th {
   background: #f6f9f9;
   color: #476168;
   font-size: 0.75rem;
   font-weight: 650;
   letter-spacing: 0.01em;
+}
+
+th.sortable {
+  cursor: pointer;
+  user-select: none;
 }
 
 th.sortable:hover {
@@ -645,6 +653,7 @@ tr.significant:hover td {
   }
 
   .network {
+    flex: none;
     height: 55vh;
     min-height: 320px;
   }
