@@ -36,6 +36,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           python3 - << 'EOF'
+          import http.client
           import json
           import os
           import time
@@ -47,7 +48,7 @@ jobs:
               print("Skipping AI review: GEMINI_API_KEY is unavailable.")
               raise SystemExit(0)
 
-          with open("pr_diff.txt", "r", encoding="utf-8") as f:
+          with open("pr_diff.txt", "r", encoding="utf-8", errors="replace") as f:
               diff = f.read()
 
           if not diff.strip():
@@ -97,13 +98,23 @@ jobs:
                   if e.code not in retryable_statuses or attempt == max_attempts - 1:
                       print("Gemini API error:", e.read().decode("utf-8", errors="replace"))
                       raise
-                  delay = min(2 ** (attempt + 1), 30)
-                  print(
-                      f"Gemini API returned HTTP {e.code}; retrying in {delay}s "
-                      f"(attempt {attempt + 2}/{max_attempts})."
-                  )
+                  retry_reason = f"HTTP {e.code}"
                   e.close()
-                  time.sleep(delay)
+              except (
+                  urllib.error.URLError,
+                  TimeoutError,
+                  http.client.IncompleteRead,
+              ) as e:
+                  if attempt == max_attempts - 1:
+                      print("Gemini network error:", e)
+                      raise
+                  retry_reason = f"network error: {e}"
+              delay = min(2 ** (attempt + 1), 30)
+              print(
+                  f"Gemini request failed with {retry_reason}; retrying in {delay}s "
+                  f"(attempt {attempt + 2}/{max_attempts})."
+              )
+              time.sleep(delay)
 
           if not isinstance(result, dict):
               raise RuntimeError("Gemini returned an unexpected response payload.")
@@ -136,11 +147,12 @@ jobs:
           if not review:
               raise RuntimeError("Gemini returned a candidate without review text.")
 
-          comment_url = (
+          comments_url = (
               f"https://api.github.com/repos/{os.environ['REPO']}/issues/"
               f"{os.environ['PR_NUMBER']}/comments"
           )
-          comment_header = "### 🤖 Automated AI Code Review\n\n"
+          comment_marker = "<!-- causalomics-ai-review -->"
+          comment_header = f"{comment_marker}\n### 🤖 Automated AI Code Review\n\n"
           comment_limit_bytes = 60_000
           truncation_notice = "\n\n[Review truncated to fit GitHub's comment size limit.]"
           body = comment_header + review
@@ -157,14 +169,58 @@ jobs:
               )
               body = comment_header + review
           comment_payload = json.dumps({"body": body}).encode("utf-8")
+          github_headers = {
+              "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+              "Accept": "application/vnd.github+json",
+              "Content-Type": "application/json",
+          }
+          comment_id = None
+          page = 1
+          while True:
+              list_url = f"{comments_url}?per_page=100&page={page}"
+              list_req = urllib.request.Request(list_url, headers=github_headers)
+              try:
+                  with urllib.request.urlopen(list_req, timeout=30) as resp:
+                      comments = json.loads(resp.read().decode("utf-8"))
+              except urllib.error.HTTPError as e:
+                  print(
+                      "GitHub comments API error:",
+                      e.code,
+                      e.read().decode("utf-8", errors="replace"),
+                  )
+                  raise
+              if not isinstance(comments, list):
+                  raise RuntimeError("GitHub returned an unexpected comments payload.")
+              existing = next(
+                  (
+                      comment
+                      for comment in comments
+                      if isinstance(comment, dict)
+                      and isinstance(comment.get("body"), str)
+                      and comment_marker in comment["body"]
+                  ),
+                  None,
+              )
+              if existing is not None:
+                  comment_id = existing.get("id")
+                  if not isinstance(comment_id, int):
+                      raise RuntimeError("GitHub returned a malformed AI review comment.")
+                  break
+              if len(comments) < 100:
+                  break
+              page += 1
+
+          comment_url = (
+              f"https://api.github.com/repos/{os.environ['REPO']}/issues/comments/"
+              f"{comment_id}"
+              if comment_id is not None
+              else comments_url
+          )
           comment_req = urllib.request.Request(
               comment_url,
               data=comment_payload,
-              headers={
-                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
-                  "Accept": "application/vnd.github+json",
-                  "Content-Type": "application/json",
-              },
+              headers=github_headers,
+              method="PATCH" if comment_id is not None else "POST",
           )
           try:
               urllib.request.urlopen(comment_req, timeout=30).close()

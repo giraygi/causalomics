@@ -9,6 +9,7 @@ interface Props {
 }
 
 const POLL_MS = 1000;
+const MAX_DATASET_RETRIES = 5;
 
 export default function AnalysisView({ analysis, onAnalysisChange }: Props) {
   const [datasets, setDatasets] = useState<Dataset[]>([]);
@@ -59,6 +60,8 @@ export default function AnalysisView({ analysis, onAnalysisChange }: Props) {
         let preferredDatasetId = list[0]?.id ?? "";
         try {
           const allAnalyses = await api.listAnalyses();
+          if (cancelled) return;
+          setError(null);
           const latestFinished = allAnalyses.find((item) => item.status === "done");
           if (latestFinished) preferredDatasetId = latestFinished.dataset_id;
         } catch (err) {
@@ -80,6 +83,7 @@ export default function AnalysisView({ analysis, onAnalysisChange }: Props) {
         ) {
           return;
         }
+        if (attempt >= MAX_DATASET_RETRIES) return;
         retryTimer = setTimeout(
           () => void load(),
           Math.min(1000 * 2 ** attempt++, 10000),

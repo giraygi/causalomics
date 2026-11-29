@@ -23,6 +23,8 @@ export default function NetworkView({ analysis, visible }: Props) {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<cytoscape.Core | null>(null);
+  const activeAnalysisIdRef = useRef(analysis?.id);
+  activeAnalysisIdRef.current = analysis?.id;
 
   async function loadEdgeLists(
     analysisId: string,
@@ -71,20 +73,24 @@ export default function NetworkView({ analysis, visible }: Props) {
   async function uploadEdges(event: FormEvent) {
     event.preventDefault();
     if (!edgeFile || analysis?.status !== "done") return;
+    const analysisId = analysis.id;
+    const isCurrentAnalysis = () => activeAnalysisIdRef.current === analysisId;
     setBusy(true);
     setError(null);
     try {
       const created = await api.uploadEdges(
         edgeFile,
-        analysis.id,
+        analysisId,
         edgeListName.trim() || undefined,
       );
-      await loadEdgeLists(analysis.id, created.id);
+      if (!isCurrentAnalysis()) return;
+      await loadEdgeLists(analysisId, created.id, isCurrentAnalysis);
+      if (!isCurrentAnalysis()) return;
       (event.target as HTMLFormElement).reset();
       setEdgeFile(null);
       setEdgeListName("");
     } catch (err) {
-      setError(errorMessage(err));
+      if (isCurrentAnalysis()) setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -161,7 +167,7 @@ export default function NetworkView({ analysis, visible }: Props) {
       cy.destroy();
       cyRef.current = null;
     };
-  }, [network]);
+  }, [analysis?.id, analysis?.status, network]);
 
   // Cytoscape cannot measure a hidden container; refit when the tab becomes visible.
   useEffect(() => {
@@ -192,7 +198,7 @@ export default function NetworkView({ analysis, visible }: Props) {
               Name for this analysis (optional)
               <input value={edgeListName} onChange={(e) => setEdgeListName(e.target.value)} />
             </label>
-            <button type="submit" disabled={busy}>
+            <button type="submit" disabled={busy || !edgeFile}>
               Upload
             </button>
           </form>

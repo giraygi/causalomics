@@ -1,10 +1,10 @@
 import io
 
 import pytest
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 
 from app.db import SessionLocal
-from app.models import Analysis, EdgeList
+from app.models import Analysis, Edge, EdgeList
 from app.simulate import simulate
 
 
@@ -190,6 +190,38 @@ def test_edge_upload_checks_analysis_before_parsing_file(client, auth_headers):
     assert response.status_code == 404
 
 
+@pytest.mark.parametrize(
+    ("analysis_status", "expected_status"),
+    [("queued", 201), ("running", 201), ("failed", 409)],
+)
+def test_edge_upload_status_rules(
+    client, auth_headers, sim_files, analysis_status, expected_status
+):
+    dataset = _upload_dataset(client, auth_headers, sim_files).json()
+    analysis = client.post(
+        "/api/analyses",
+        headers=auth_headers,
+        json={"dataset_id": dataset["id"], "reference_group": "control"},
+    ).json()
+    with SessionLocal() as session:
+        session.execute(
+            update(Analysis)
+            .where(Analysis.id == analysis["id"])
+            .values(status=analysis_status)
+        )
+        session.commit()
+
+    response = client.post(
+        "/api/edges",
+        headers=auth_headers,
+        files={"file": sim_files["edges"]},
+        data={"name": "interactions", "analysis_id": analysis["id"]},
+    )
+    assert response.status_code == expected_status, response.text
+    if analysis_status == "failed":
+        assert response.json()["detail"] == "Cannot upload edge lists for a failed analysis"
+
+
 def test_deleting_analysis_cascades_to_scoped_edge_lists(client, auth_headers, sim_files):
     dataset = _upload_dataset(client, auth_headers, sim_files).json()
     analysis = client.post(
@@ -204,11 +236,17 @@ def test_deleting_analysis_cascades_to_scoped_edge_lists(client, auth_headers, s
         data={"name": "interactions", "analysis_id": analysis["id"]},
     )
     assert response.status_code == 201, response.text
+    edge_list_id = response.json()["id"]
 
     with SessionLocal() as session:
+        edge_count = session.scalar(
+            select(func.count()).select_from(Edge).where(Edge.edge_list_id == edge_list_id)
+        )
+        assert edge_count > 0
         session.execute(delete(Analysis).where(Analysis.id == analysis["id"]))
         session.commit()
         assert session.scalar(select(func.count()).select_from(EdgeList)) == 0
+        assert session.scalar(select(func.count()).select_from(Edge)) == 0
 
 
 # --------------------------------------------------------------------------- #

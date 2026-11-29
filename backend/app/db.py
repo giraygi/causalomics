@@ -41,16 +41,11 @@ def init_db() -> None:
     Base.metadata.create_all(engine)
     columns = {column["name"] for column in inspect(engine).get_columns("edge_lists")}
     if "analysis_id" not in columns:
-        if engine.dialect.name == "postgresql":
-            statement = (
-                "ALTER TABLE edge_lists ADD COLUMN IF NOT EXISTS analysis_id "
-                "VARCHAR(36) REFERENCES analyses(id) ON DELETE CASCADE"
-            )
-        else:
-            statement = (
-                "ALTER TABLE edge_lists ADD COLUMN analysis_id "
-                "VARCHAR(36) REFERENCES analyses(id) ON DELETE CASCADE"
-            )
+        if_not_exists = "IF NOT EXISTS " if engine.dialect.name == "postgresql" else ""
+        statement = (
+            f"ALTER TABLE edge_lists ADD COLUMN {if_not_exists}analysis_id "
+            "VARCHAR(36) REFERENCES analyses(id) ON DELETE CASCADE"
+        )
         try:
             with engine.begin() as connection:
                 connection.execute(text(statement))

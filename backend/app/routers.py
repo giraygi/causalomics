@@ -153,6 +153,13 @@ async def upload_edges(
     analysis_id: Annotated[str | None, Form()] = None,
 ):
     analysis_id = _validated_analysis_id(session, analysis_id)
+    if (
+        analysis_id is not None
+        and _get_or_404(session, Analysis, analysis_id).status == "failed"
+    ):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Cannot upload edge lists for a failed analysis"
+        )
     text = await _read_upload(file, settings)
     try:
         edges_df = load_edges(text.encode())

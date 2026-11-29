@@ -1,4 +1,7 @@
 # Decisions
 
-- Decision — Retry transient Gemini API errors with bounded exponential backoff so temporary service spikes do not immediately fail reviews.
-- Scope newly uploaded interaction lists to the selected analysis; retain existing unscoped lists as shared legacy data for compatibility.
+- Decision — Retry transient Gemini API and network errors with bounded exponential backoff so temporary service spikes do not immediately fail reviews.
+- Decision — Update the existing marked AI review comment on PR pushes to avoid duplicate bot comments.
+- Decision — Scope newly uploaded interaction lists to the selected analysis while retaining unscoped lists as shared legacy data for compatibility.
+- Decision — Reject edge uploads only for failed analyses; keep queued/running uploads supported for the importer workflow.
+- Decision — Limit automatic dataset-load retries to five retries so persistent failures can be retried explicitly in the UI.
