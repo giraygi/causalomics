@@ -31,7 +31,7 @@ jobs:
       - name: Run Gemini AI Review
         env:
           REVIEWER_API_KEY: ${{ secrets.REVIEWER_API_KEY }}
-          REVIEWER_MODEL: ${{ vars.REVIEWER_MODEL || 'gemini-4-hydrogen' }}
+          REVIEWER_URL: ${{ vars.REVIEWER_URL || 'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
@@ -51,9 +51,9 @@ jobs:
                   "before running AI review."
               )
 
-          model = os.environ.get("REVIEWER_MODEL", "").strip()
-          if not model:
-              raise RuntimeError("REVIEWER_MODEL must not be empty.")
+          url = os.environ.get("REVIEWER_URL", "").strip()
+          if not url:
+              raise RuntimeError("REVIEWER_URL must not be empty.")
 
           with open("pr_diff.txt", "r", encoding="utf-8", errors="replace") as f:
               diff = f.read()
@@ -84,7 +84,6 @@ jobs:
               + diff
           )
 
-          url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
           payload = json.dumps({
               "contents": [{"parts": [{"text": prompt}]}],
               "generationConfig": {"temperature": 0},
