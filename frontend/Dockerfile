@@ -5,6 +5,8 @@ COPY package.json package-lock.json* ./
 # npm ci when a lockfile is committed, otherwise resolve from package.json
 RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 COPY . .
+ARG VITE_SOURCE_URL
+ENV VITE_SOURCE_URL=${VITE_SOURCE_URL}
 RUN npm run build
 
 # ---- serve with nginx (also proxies /api to the backend) -----------------------

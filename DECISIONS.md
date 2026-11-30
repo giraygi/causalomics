@@ -14,3 +14,8 @@
 - Decision — Keep the interface refresh CSS-first and dependency-free so responsive styling can improve without changing established workflows.
 - Decision — Keep Cytoscape’s built-in CoSE layout and add accessible controls and graph data lists instead of introducing a visualization plugin.
 - Decision — Scope network analysis navigation to the selected dataset and load interaction lists as analyses are expanded to keep browsing focused and responsive.
+- Decision — License the project under GNU AGPL version 3 so network users receive the corresponding source-code rights.
+- Decision — Record the first release as 1.0.0 in the changelog, matching the backend and frontend package metadata.
+- Decision — Show a version-specific source-code link on both login and application screens to make AGPL network source access visible.
+- Decision — Centralize the AGPL source link and allow deployments to set its build-time URL so it can point to the source corresponding to the running version.
+- Decision — Run weekly Dependabot updates for GitHub Actions, Python, npm, and Docker manifests; monitor GitLab CI image pins separately.

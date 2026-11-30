@@ -12,7 +12,8 @@ available to users without coding skills:
 4. **Engineering**: unit + API tests, Docker Compose (one command), GitLab CI and
    GitHub Actions, Ansible roles for deploy / import / clean.
 
-Design decisions and limitations are summarised in [NOTE.md](NOTE.md).
+Design rationale and limitations are summarised in [NOTE.md](NOTE.md);
+implementation decisions are tracked in [DECISIONS.md](DECISIONS.md).
 
 ---
 
@@ -165,6 +166,11 @@ fresh comment or note on every run. `update` edits an existing marked review
 authored by the GitHub Actions bot or GitLab token owner, creating one if none
 exists. `off` skips review generation and comment publishing.
 
+Dependabot checks GitHub Actions, backend Python requirements, frontend npm
+packages and Docker manifests weekly, with its configuration in
+`.github/dependabot.yml`. It does not update image pins in `.gitlab-ci.yml`;
+review those separately.
+
 ---
 
 ## Deployment with Docker Compose
@@ -182,6 +188,9 @@ The `.env` file is ignored by Git. Change `FRONTEND_PORT` or `BACKEND_PORT` if
 their defaults (`8080` and `8001`) are already in use. Give each separate
 installation a unique `COMPOSE_PROJECT_NAME` to keep its containers and database
 volume separate.
+Set `VITE_SOURCE_URL` to the corresponding public source revision or release tag
+if it differs from this repository's default source link. This is embedded into
+the frontend at build time, so rebuild the frontend after changing it.
 
 Start the application:
 

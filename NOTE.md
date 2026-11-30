@@ -1,5 +1,7 @@
 # Notes on the solution
 
+Implementation decisions are tracked in [DECISIONS.md](DECISIONS.md).
+
 ## Main design decisions
 
 - **Separation of concerns.** The statistics live in a pure Python module
@@ -48,10 +50,11 @@ Kubernetes.
 
 ## Tools used, including AI assistants, and how their output was checked
 
-> **TODO – write this section yourself, honestly.** Suggested points:
 > - The initial code draft was generated with Claude (Anthropic, Opus 5.5) based on a
->   written specification; Claude Code was used for … (fill in).
-> - What you reviewed and changed by hand.
-> - How you verified it: `make verify`, CI pipeline results, manual walkthrough of the
+>   written specification in which I specified my technology choices like docker compose, ansible, React, FastAPI and a database that I left to its choice between Neo4j and PostgreSQL; Furthermore, I specified CI/CD steps such as data import, deploy and clean project. 
+> - After this draft was generated, I used Visual Studio Code in its automatic agent with a free account. I specified the behavior of the agent in AGENTS.md file. Then I created a repository and raised issues and respective pull requests for the problems of the initial draft. In this phase, I gradually implemented an AI reviewer and made its commenting behaviour (the model and how to comment) fully configurable for both gitlab and github. 
+> - Several times, I used AI Reviews as prompts for my agent. Additionally I prompted my personal reviews.
+> - I identified problems such as inconsistencies in several components of the UI, CI/CD steps and described how they should be implemented.
+> - I verified the software with `make verify`, CI pipeline results, manual walkthrough of the
 >   UI, checking the statistics against SciPy/statsmodels and the simulated truth,
 >   reading every file.

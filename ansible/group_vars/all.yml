@@ -21,6 +21,7 @@ local_source_dir: "{{ playbook_dir | dirname }}"
 local_source_items: [backend, frontend, data, docker-compose.yml]
 # directory that holds docker-compose.yml on the target (derived, normally not changed)
 app_dir: "{{ local_source_dir if source_mode == 'inplace' else deploy_dir }}"
+source_url: ""
 
 # --- Host preparation ---------------------------------------------------------
 docker_install: false                     # true: install Docker Engine + compose plugin (Debian/Ubuntu, needs sudo)

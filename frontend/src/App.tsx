@@ -3,6 +3,7 @@ import { api, getToken, setUnauthorizedHandler } from "./api";
 import Login from "./components/Login";
 import AnalysisView from "./components/AnalysisView";
 import NetworkView from "./components/NetworkView";
+import SourceLink from "./components/SourceLink";
 import type { Analysis } from "./types";
 
 type Tab = "analysis" | "network";
@@ -49,6 +50,7 @@ export default function App() {
             Network
           </button>
         </nav>
+        <SourceLink />
         <button
           className="link"
           onClick={() => {

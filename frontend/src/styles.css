@@ -288,6 +288,13 @@ button.link {
   font-size: 0.82rem;
 }
 
+.source-link {
+  color: var(--accent-dark);
+  font-size: 0.78rem;
+  font-weight: 650;
+  text-underline-offset: 0.15em;
+}
+
 .muted {
   color: var(--muted);
 }

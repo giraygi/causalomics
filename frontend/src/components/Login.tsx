@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../api";
+import SourceLink from "./SourceLink";
 
 export default function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
   const [username, setUsername] = useState("");
@@ -54,6 +55,7 @@ export default function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
         <button className="primary" type="submit" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
+        <SourceLink />
       </form>
     </div>
   );

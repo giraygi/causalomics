@@ -1,10 +1,14 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import packageJson from "./package.json";
 
 // In development the Vite server proxies /api to the backend container
 // (published on localhost:8001 by docker compose). In production nginx does this.
 export default defineConfig({
   plugins: [react()],
+  define: {
+    __APP_VERSION__: JSON.stringify(packageJson.version),
+  },
   server: {
     port: 5173,
     proxy: {
