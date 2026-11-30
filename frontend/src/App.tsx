@@ -3,6 +3,7 @@ import { api, getToken, setUnauthorizedHandler } from "./api";
 import Login from "./components/Login";
 import AnalysisView from "./components/AnalysisView";
 import NetworkView from "./components/NetworkView";
+import SourceLink from "./components/SourceLink";
 import type { Analysis } from "./types";
 
 type Tab = "analysis" | "network";
@@ -49,14 +50,7 @@ export default function App() {
             Network
           </button>
         </nav>
-        <a
-          className="source-link"
-          href="https://github.com/giraygi/causalomics/tree/v1.0.0"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Source code (AGPL-3.0-only)
-        </a>
+        <SourceLink />
         <button
           className="link"
           onClick={() => {

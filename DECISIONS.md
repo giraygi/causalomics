@@ -17,3 +17,4 @@
 - Decision — License the project under GNU AGPL version 3 so network users receive the corresponding source-code rights.
 - Decision — Record the first release as 1.0.0 in the changelog, matching the backend and frontend package metadata.
 - Decision — Show a version-specific source-code link on both login and application screens to make AGPL network source access visible.
+- Decision — Centralize the AGPL source link and allow deployments to set its build-time URL so it can point to the source corresponding to the running version.

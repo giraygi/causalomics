@@ -50,6 +50,8 @@ services:
   frontend:
     build:
       context: ./frontend
+      args:
+        VITE_SOURCE_URL: ${VITE_SOURCE_URL:-}
       labels: *project-labels
     image: ${COMPOSE_PROJECT_NAME:-causalomics}-frontend:latest
     depends_on:

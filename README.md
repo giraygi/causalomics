@@ -183,6 +183,9 @@ The `.env` file is ignored by Git. Change `FRONTEND_PORT` or `BACKEND_PORT` if
 their defaults (`8080` and `8001`) are already in use. Give each separate
 installation a unique `COMPOSE_PROJECT_NAME` to keep its containers and database
 volume separate.
+Set `VITE_SOURCE_URL` to the corresponding public source revision or release tag
+if it differs from this repository's default source link. This is embedded into
+the frontend at build time, so rebuild the frontend after changing it.
 
 Start the application:
 
