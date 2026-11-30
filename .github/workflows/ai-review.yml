@@ -2,37 +2,68 @@ name: AI Code Review
 
 on:
   pull_request:
-    types: [opened, synchronize]
+    types: [opened]
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
 
 permissions:
   contents: read
   pull-requests: write
 
 concurrency:
-  group: ai-review-${{ github.event.pull_request.number }}
+  group: ai-review-${{ github.event.pull_request.number || github.event.workflow_run.head_branch || github.sha }}
   cancel-in-progress: true
 
 jobs:
   ai-review:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch != github.event.repository.default_branch
+      )
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: ${{ github.event.repository.default_branch }}
 
       - name: Get PR Diff
+        id: pr
         env:
-          BASE_REF: ${{ github.base_ref }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          git diff "origin/$BASE_REF...HEAD" > pr_diff.txt
+          if [ -z "$PR_NUMBER" ]; then
+            PR_NUMBER=$(jq -r \
+              '.workflow_run.pull_requests[0].number // empty' \
+              "$GITHUB_EVENT_PATH")
+          fi
+          if [ -z "$PR_NUMBER" ]; then
+            echo "open=false" >> "$GITHUB_OUTPUT"
+            echo "No associated pull request; skipping review."
+            exit 0
+          fi
+          state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .state)
+          if [ "$state" != "open" ]; then
+            echo "open=false" >> "$GITHUB_OUTPUT"
+            echo "Associated pull request is not open; skipping review."
+            exit 0
+          fi
+          echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "open=true" >> "$GITHUB_OUTPUT"
+          gh api -H "Accept: application/vnd.github.v3.diff" \
+            "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > pr_diff.txt
 
       - name: Run Gemini AI Review
+        if: steps.pr.outputs.open == 'true'
         env:
           REVIEW_PLATFORM: github
           REVIEWER_API_KEY: ${{ secrets.REVIEWER_API_KEY }}
           REVIEWER_URL: ${{ vars.REVIEWER_URL }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
           REPO: ${{ github.repository }}
         run: python3 scripts/ai_review.py
