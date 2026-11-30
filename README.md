@@ -166,6 +166,11 @@ fresh comment or note on every run. `update` edits an existing marked review
 authored by the GitHub Actions bot or GitLab token owner, creating one if none
 exists. `off` skips review generation and comment publishing.
 
+Dependabot checks GitHub Actions, backend Python requirements, frontend npm
+packages and Docker manifests weekly, with its configuration in
+`.github/dependabot.yml`. It does not update image pins in `.gitlab-ci.yml`;
+review those separately.
+
 ---
 
 ## Deployment with Docker Compose
