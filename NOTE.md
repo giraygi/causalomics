@@ -50,7 +50,6 @@ Kubernetes.
 
 ## Tools used, including AI assistants, and how their output was checked
 
-> **TODO – write this section yourself, honestly.** Suggested points:
 > - The initial code draft was generated with Claude (Anthropic, Opus 5.5) based on a
 >   written specification in which I specified my technology choices like docker compose, ansible, React, FastAPI and a database that I left to its choice between Neo4j and PostgreSQL; Furthermore, I specified CI/CD steps such as data import, deploy and clean project. 
 > - After this draft was generated, I used Visual Studio Code in its automatic agent with a free account. I specified the behavior of the agent in AGENTS.md file. Then I created a repository and raised issues and respective pull requests for the problems of the initial draft. In this phase, I gradually implemented an AI reviewer and made its commenting behaviour (the model and how to comment) fully configurable for both gitlab and github. 

@@ -54,6 +54,14 @@ export default function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
         <button className="primary" type="submit" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
+        <a
+          className="source-link"
+          href="https://github.com/giraygi/causalomics/tree/v1.0.0"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Source code (AGPL-3.0-only)
+        </a>
       </form>
     </div>
   );

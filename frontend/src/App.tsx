@@ -49,6 +49,14 @@ export default function App() {
             Network
           </button>
         </nav>
+        <a
+          className="source-link"
+          href="https://github.com/giraygi/causalomics/tree/v1.0.0"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Source code (AGPL-3.0-only)
+        </a>
         <button
           className="link"
           onClick={() => {
