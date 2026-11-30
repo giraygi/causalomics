@@ -2,7 +2,7 @@
 
 Notable changes to this project are documented here.
 
-## [1.0.0] - 2026-11-30
+## [1.0.0] - 2026-12-01
 
 ### Added
 

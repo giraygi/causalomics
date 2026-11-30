@@ -1,6 +1,4 @@
-import packageJson from "../../package.json";
-
-const sourceVersion = packageJson.version;
+const sourceVersion = __APP_VERSION__;
 const defaultSourceUrl =
   `https://github.com/giraygi/causalomics/tree/v${sourceVersion}`;
 
@@ -28,8 +26,14 @@ const sourceUrl = getSourceUrl(import.meta.env.VITE_SOURCE_URL);
 
 export default function SourceLink() {
   return (
-    <a className="source-link" href={sourceUrl} target="_blank" rel="noopener noreferrer">
-      Source code (v{sourceVersion}, AGPL-3.0-only)
+    <a
+      className="source-link"
+      href={sourceUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Source code for version ${sourceVersion}, licensed under AGPL-3.0-only`}
+    >
+      Source (v{sourceVersion})
     </a>
   );
 }
