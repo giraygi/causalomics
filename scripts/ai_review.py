@@ -170,6 +170,13 @@ def github_comments_url() -> str:
     return f"https://api.github.com/repos/{repository}/issues/{pull_request}/comments"
 
 
+def review_comment_mode() -> str:
+    mode = os.environ.get("REVIEW_COMMENT_MODE", "new").strip().lower() or "new"
+    if mode not in {"new", "update"}:
+        raise RuntimeError("REVIEW_COMMENT_MODE must be either 'new' or 'update'.")
+    return mode
+
+
 def publish_github_comment(body: str) -> None:
     comments_url = github_comments_url()
     headers = {
@@ -179,32 +186,33 @@ def publish_github_comment(body: str) -> None:
     }
 
     comment_id = None
-    page = 1
-    while True:
-        list_url = f"{comments_url}?per_page=100&page={page}"
-        comments = request_json(list_url, headers)
-        if not isinstance(comments, list):
-            raise RuntimeError("GitHub returned an unexpected comments payload.")
-        existing = next(
-            (
-                comment
-                for comment in comments
-                if isinstance(comment, dict)
-                and isinstance(comment.get("body"), str)
-                and comment["body"].startswith(COMMENT_MARKER)
-                and isinstance(comment.get("user"), dict)
-                and comment["user"].get("login") == "github-actions[bot]"
-            ),
-            None,
-        )
-        if existing is not None:
-            comment_id = existing.get("id")
-            if not isinstance(comment_id, int):
-                raise RuntimeError("GitHub returned a malformed AI review comment.")
-            break
-        if len(comments) < 100:
-            break
-        page += 1
+    if review_comment_mode() == "update":
+        page = 1
+        while True:
+            list_url = f"{comments_url}?per_page=100&page={page}"
+            comments = request_json(list_url, headers)
+            if not isinstance(comments, list):
+                raise RuntimeError("GitHub returned an unexpected comments payload.")
+            existing = next(
+                (
+                    comment
+                    for comment in comments
+                    if isinstance(comment, dict)
+                    and isinstance(comment.get("body"), str)
+                    and comment["body"].startswith(COMMENT_MARKER)
+                    and isinstance(comment.get("user"), dict)
+                    and comment["user"].get("login") == "github-actions[bot]"
+                ),
+                None,
+            )
+            if existing is not None:
+                comment_id = existing.get("id")
+                if not isinstance(comment_id, int):
+                    raise RuntimeError("GitHub returned a malformed AI review comment.")
+                break
+            if len(comments) < 100:
+                break
+            page += 1
 
     comment_url = (
         f"https://api.github.com/repos/{required_env('REPO')}/issues/comments/{comment_id}"
@@ -220,11 +228,7 @@ def publish_github_comment(body: str) -> None:
 
 
 def publish_gitlab_note(body: str) -> None:
-    comment_mode = (
-        os.environ.get("GITLAB_REVIEW_COMMENT_MODE", "new").strip().lower() or "new"
-    )
-    if comment_mode not in {"new", "update"}:
-        raise RuntimeError("GITLAB_REVIEW_COMMENT_MODE must be either 'new' or 'update'.")
+    comment_mode = review_comment_mode()
 
     api_url = required_env("CI_API_V4_URL").rstrip("/")
     project_id = urllib.parse.quote(required_env("CI_PROJECT_ID"), safe="")
