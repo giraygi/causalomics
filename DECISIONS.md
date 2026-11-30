@@ -9,3 +9,4 @@
 - Decision — Require the AI reviewer to emit the merge-ready sentence only when there are no actionable issues or worthwhile improvements.
 - Decision — Fail AI review visibly when its API secret is missing instead of reporting an apparently successful no-op workflow.
 - Decision — Share AI review logic across GitHub and GitLab, and limit GitLab note publishing to same-project merge requests so fork pipelines do not receive review credentials.
+- Decision — Post new GitLab AI review notes by default, with an explicit update mode for workflows that prefer one mutable bot comment.

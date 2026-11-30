@@ -6,7 +6,6 @@ from __future__ import annotations
 import http.client
 import json
 import os
-import sys
 import time
 import urllib.error
 import urllib.parse
@@ -34,9 +33,7 @@ def required_env(name: str) -> str:
 
 def generate_review() -> str | None:
     api_key = required_env("REVIEWER_API_KEY")
-    url = os.environ.get("REVIEWER_URL", DEFAULT_REVIEWER_URL).strip()
-    if not url:
-        raise RuntimeError("REVIEWER_URL must not be empty.")
+    url = os.environ.get("REVIEWER_URL", "").strip() or DEFAULT_REVIEWER_URL
 
     diff_path = os.environ.get("PR_DIFF_FILE", "pr_diff.txt")
     with open(diff_path, encoding="utf-8", errors="replace") as diff_file:
@@ -223,6 +220,12 @@ def publish_github_comment(body: str) -> None:
 
 
 def publish_gitlab_note(body: str) -> None:
+    comment_mode = (
+        os.environ.get("GITLAB_REVIEW_COMMENT_MODE", "new").strip().lower() or "new"
+    )
+    if comment_mode not in {"new", "update"}:
+        raise RuntimeError("GITLAB_REVIEW_COMMENT_MODE must be either 'new' or 'update'.")
+
     api_url = required_env("CI_API_V4_URL").rstrip("/")
     project_id = urllib.parse.quote(required_env("CI_PROJECT_ID"), safe="")
     merge_request_iid = urllib.parse.quote(required_env("CI_MERGE_REQUEST_IID"), safe="")
@@ -235,38 +238,54 @@ def publish_gitlab_note(body: str) -> None:
         "Content-Type": "application/json",
     }
 
-    note_id = None
-    page = 1
-    while True:
-        query = urllib.parse.urlencode({"per_page": 100, "page": page})
-        notes = request_json(f"{notes_url}?{query}", headers)
-        if not isinstance(notes, list):
-            raise RuntimeError("GitLab returned an unexpected merge request notes payload.")
-        existing = next(
-            (
-                note
-                for note in notes
-                if isinstance(note, dict)
-                and isinstance(note.get("body"), str)
-                and note["body"].startswith(COMMENT_MARKER)
-            ),
-            None,
-        )
-        if existing is not None:
-            note_id = existing.get("id")
-            if not isinstance(note_id, int):
-                raise RuntimeError("GitLab returned a malformed AI review note.")
-            break
-        if len(notes) < 100:
-            break
-        page += 1
+    note_url = notes_url
+    method = "POST"
+    if comment_mode == "update":
+        current_user = request_json(f"{api_url}/user", headers)
+        if (
+            not isinstance(current_user, dict)
+            or not isinstance(current_user.get("id"), int)
+        ):
+            raise RuntimeError("GitLab returned a malformed current-user payload.")
+        bot_user_id = current_user["id"]
 
-    note_url = f"{notes_url}/{note_id}" if note_id is not None else notes_url
+        page = 1
+        while True:
+            query = urllib.parse.urlencode({"per_page": 100, "page": page})
+            notes = request_json(f"{notes_url}?{query}", headers)
+            if not isinstance(notes, list):
+                raise RuntimeError(
+                    "GitLab returned an unexpected merge request notes payload."
+                )
+            existing = next(
+                (
+                    note
+                    for note in notes
+                    if isinstance(note, dict)
+                    and not note.get("system")
+                    and isinstance(note.get("body"), str)
+                    and note["body"].startswith(COMMENT_MARKER)
+                    and isinstance(note.get("author"), dict)
+                    and note["author"].get("id") == bot_user_id
+                ),
+                None,
+            )
+            if existing is not None:
+                note_id = existing.get("id")
+                if not isinstance(note_id, int):
+                    raise RuntimeError("GitLab returned a malformed AI review note.")
+                note_url = f"{notes_url}/{note_id}"
+                method = "PUT"
+                break
+            if len(notes) < 100:
+                break
+            page += 1
+
     request_json(
         note_url,
         headers,
         payload={"body": body},
-        method="PUT" if note_id is not None else "POST",
+        method=method,
     )
 
 
@@ -287,8 +306,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except Exception as error:
-        print(f"AI review failed: {error}", file=sys.stderr)
-        raise
+    main()

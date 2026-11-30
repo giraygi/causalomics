@@ -149,6 +149,14 @@ Without Docker: `cd backend && pip install -r requirements-dev.txt && pytest`.
 - **GitHub Actions** (`.github/workflows/ci.yml`): the same tests plus an end-to-end
   job that starts the compose stack with the importer and smoke-tests it.
 
+The AI review jobs require `REVIEWER_API_KEY` and, on GitLab, `GITLAB_API_TOKEN` as
+CI/CD secrets. `REVIEWER_URL` can be set as a GitHub Actions repository variable or
+a GitLab project/group CI/CD variable; when unset, the reviewer script uses its
+default Gemini endpoint. GitLab posts each review as a new merge request note by
+default. Set `GITLAB_REVIEW_COMMENT_MODE` to `update` to update an existing marked
+note authored by the token owner instead (or create one if none exists); `new`
+explicitly selects the default behavior.
+
 ---
 
 ## Deployment with Ansible
