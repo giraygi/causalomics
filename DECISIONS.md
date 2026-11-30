@@ -14,3 +14,5 @@
 - Decision — Keep the interface refresh CSS-first and dependency-free so responsive styling can improve without changing established workflows.
 - Decision — Keep Cytoscape’s built-in CoSE layout and add accessible controls and graph data lists instead of introducing a visualization plugin.
 - Decision — Scope network analysis navigation to the selected dataset and load interaction lists as analyses are expanded to keep browsing focused and responsive.
+- Decision — License the project under GNU AGPL version 3 so network users receive the corresponding source-code rights.
+- Decision — Record the first release as 1.0.0 in the changelog, matching the backend and frontend package metadata.

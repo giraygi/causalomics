@@ -12,7 +12,8 @@ available to users without coding skills:
 4. **Engineering**: unit + API tests, Docker Compose (one command), GitLab CI and
    GitHub Actions, Ansible roles for deploy / import / clean.
 
-Design decisions and limitations are summarised in [NOTE.md](NOTE.md).
+Design rationale and limitations are summarised in [NOTE.md](NOTE.md);
+implementation decisions are tracked in [DECISIONS.md](DECISIONS.md).
 
 ---
 
