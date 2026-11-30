@@ -11,15 +11,21 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: ai-review-${{ github.event.pull_request.number || github.ref_name }}
+  group: ai-review-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   ai-review:
+    if: >-
+      (github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name == github.repository) &&
+      vars.REVIEW_COMMENT_MODE != 'off'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Get PR Diff
         id: pr
@@ -28,9 +34,17 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           if [ -z "$PR_NUMBER" ]; then
-            PR_NUMBER=$(gh api \
+            open_prs=$(gh api \
               "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
-              --jq '[.[] | select(.state == "open")][0].number // empty')
+            )
+            PR_NUMBER=$(printf '%s' "$open_prs" | jq -r \
+              --arg head "$GITHUB_REF_NAME" \
+              --arg repo "$GITHUB_REPOSITORY" \
+              '[.[] | select(
+                .state == "open" and
+                .head.ref == $head and
+                .head.repo.full_name == $repo
+              )][0].number // empty')
           fi
           if [ -z "$PR_NUMBER" ]; then
             echo "open=false" >> "$GITHUB_OUTPUT"
@@ -43,10 +57,13 @@ jobs:
             echo "Associated pull request is not open; skipping review."
             exit 0
           fi
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          base_sha=$(printf '%s' "$pr" | jq -r '.base.sha')
+          head_sha=$(printf '%s' "$pr" | jq -r '.head.sha')
           echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
           echo "open=true" >> "$GITHUB_OUTPUT"
-          gh api -H "Accept: application/vnd.github.v3.diff" \
-            "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > pr_diff.txt
+          git fetch origin "$base_sha" "$head_sha"
+          git diff "$base_sha...$head_sha" > pr_diff.txt
 
       - name: Run Gemini AI Review
         if: steps.pr.outputs.open == 'true'

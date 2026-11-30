@@ -152,10 +152,12 @@ Without Docker: `cd backend && pip install -r requirements-dev.txt && pytest`.
 The AI review jobs require `REVIEWER_API_KEY` and, on GitLab, `GITLAB_API_TOKEN` as
 CI/CD secrets. `REVIEWER_URL` can be set as a GitHub Actions repository variable or
 a GitLab project/group CI/CD variable; when unset, the reviewer script uses its
-default Gemini endpoint. GitHub reviews run when a pull request opens and on
-associated source-branch pushes; the workflow retrieves the PR diff through
-the API. The GitHub push-triggered workflow currently runs code from the PR branch
-with review secrets, so use it only for trusted contributors until it is hardened.
+default Gemini endpoint. GitHub reviews run when a same-repository pull request
+opens and on associated source-branch pushes; the workflow retrieves the diff
+locally with Git. GitHub's push and same-repository PR workflows and GitLab's
+same-project merge-request job execute `scripts/ai_review.py` from the PR/MR
+branch with `REVIEWER_API_KEY` and the platform API token. Use them only for
+trusted contributors until they are hardened.
 GitLab posts each review as a new merge request note by default. Set
 `REVIEW_COMMENT_MODE` to `new` (the default), `update`, or `off` using a GitHub
 Actions repository variable or GitLab project/group CI/CD variable. `new` adds a
