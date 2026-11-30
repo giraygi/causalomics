@@ -172,12 +172,18 @@ def github_comments_url() -> str:
 
 def review_comment_mode() -> str:
     mode = os.environ.get("REVIEW_COMMENT_MODE", "new").strip().lower() or "new"
-    if mode not in {"new", "update"}:
-        raise RuntimeError("REVIEW_COMMENT_MODE must be either 'new' or 'update'.")
+    if mode not in {"new", "update", "off"}:
+        raise RuntimeError(
+            "REVIEW_COMMENT_MODE must be 'new', 'update', or 'off'."
+        )
     return mode
 
 
 def publish_github_comment(body: str) -> None:
+    comment_mode = review_comment_mode()
+    if comment_mode == "off":
+        return
+
     comments_url = github_comments_url()
     headers = {
         "Authorization": f"Bearer {required_env('GH_TOKEN')}",
@@ -186,7 +192,7 @@ def publish_github_comment(body: str) -> None:
     }
 
     comment_id = None
-    if review_comment_mode() == "update":
+    if comment_mode == "update":
         page = 1
         while True:
             list_url = f"{comments_url}?per_page=100&page={page}"
@@ -229,6 +235,8 @@ def publish_github_comment(body: str) -> None:
 
 def publish_gitlab_note(body: str) -> None:
     comment_mode = review_comment_mode()
+    if comment_mode == "off":
+        return
 
     api_url = required_env("CI_API_V4_URL").rstrip("/")
     project_id = urllib.parse.quote(required_env("CI_PROJECT_ID"), safe="")
@@ -294,6 +302,10 @@ def publish_gitlab_note(body: str) -> None:
 
 
 def main() -> None:
+    if review_comment_mode() == "off":
+        print("AI review disabled by REVIEW_COMMENT_MODE=off.")
+        return
+
     platform = required_env("REVIEW_PLATFORM").lower()
     if platform not in {"github", "gitlab"}:
         raise RuntimeError("REVIEW_PLATFORM must be either 'github' or 'gitlab'.")

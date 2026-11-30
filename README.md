@@ -157,10 +157,11 @@ associated source-branch pushes; the workflow retrieves the PR diff through
 the API. The GitHub push-triggered workflow currently runs code from the PR branch
 with review secrets, so use it only for trusted contributors until it is hardened.
 GitLab posts each review as a new merge request note by default. Set
-`REVIEW_COMMENT_MODE` to `new` (the default) or `update` using a GitHub Actions
-repository variable or GitLab project/group CI/CD variable. `new` adds a fresh
-comment or note on every run. `update` edits an existing marked review authored by
-the GitHub Actions bot or GitLab token owner, creating one if none exists.
+`REVIEW_COMMENT_MODE` to `new` (the default), `update`, or `off` using a GitHub
+Actions repository variable or GitLab project/group CI/CD variable. `new` adds a
+fresh comment or note on every run. `update` edits an existing marked review
+authored by the GitHub Actions bot or GitLab token owner, creating one if none
+exists. `off` skips review generation and comment publishing.
 
 ---
 
