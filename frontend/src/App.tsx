@@ -24,19 +24,29 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <h1>CausalOmics · Differential Expression</h1>
-        <nav>
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">CO</span>
+          <div>
+            <h1>CausalOmics</h1>
+            <p>Differential expression workspace</p>
+          </div>
+        </div>
+        <nav aria-label="Analysis workflow">
           <button
             className={tab === "analysis" ? "tab active" : "tab"}
+            aria-current={tab === "analysis" ? "step" : undefined}
             onClick={() => setTab("analysis")}
           >
-            1. Analysis
+            <span className="tab-number">01</span>
+            Analysis
           </button>
           <button
             className={tab === "network" ? "tab active" : "tab"}
+            aria-current={tab === "network" ? "step" : undefined}
             onClick={() => setTab("network")}
           >
-            2. Network
+            <span className="tab-number">02</span>
+            Network
           </button>
         </nav>
         <button
@@ -55,7 +65,11 @@ export default function App() {
           <AnalysisView analysis={analysis} onAnalysisChange={setAnalysis} />
         </div>
         <div hidden={tab !== "network"}>
-          <NetworkView analysis={analysis} visible={tab === "network"} />
+          <NetworkView
+            analysis={analysis}
+            onAnalysisChange={setAnalysis}
+            visible={tab === "network"}
+          />
         </div>
       </main>
     </div>

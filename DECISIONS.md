@@ -11,3 +11,6 @@
 - Decision — Share AI review logic across GitHub and GitLab, and limit GitLab note publishing to same-project merge requests so fork pipelines do not receive review credentials.
 - Decision — Post new GitLab AI review notes by default, with an explicit update mode for workflows that prefer one mutable bot comment.
 - Decision — Trigger GitHub reviews on PR open and source-branch pushes for pre-merge feedback; run branch-code review workflows only for trusted same-repository contributors until hardened.
+- Decision — Keep the interface refresh CSS-first and dependency-free so responsive styling can improve without changing established workflows.
+- Decision — Keep Cytoscape’s built-in CoSE layout and add accessible controls and graph data lists instead of introducing a visualization plugin.
+- Decision — Scope network analysis navigation to the selected dataset and load interaction lists as analyses are expanded to keep browsing focused and responsive.
