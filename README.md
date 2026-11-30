@@ -149,6 +149,67 @@ Without Docker: `cd backend && pip install -r requirements-dev.txt && pytest`.
 - **GitHub Actions** (`.github/workflows/ci.yml`): the same tests plus an end-to-end
   job that starts the compose stack with the importer and smoke-tests it.
 
+The AI review jobs require `REVIEWER_API_KEY` and, on GitLab, `GITLAB_API_TOKEN` as
+CI/CD secrets. `REVIEWER_URL` can be set as a GitHub Actions repository variable or
+a GitLab project/group CI/CD variable; when unset, the reviewer script uses its
+default Gemini endpoint. GitHub reviews run when a same-repository pull request
+opens and on associated source-branch pushes; the workflow retrieves the diff
+locally with Git. GitHub's push and same-repository PR workflows and GitLab's
+same-project merge-request job execute `scripts/ai_review.py` from the PR/MR
+branch with `REVIEWER_API_KEY` and the platform API token. Use them only for
+trusted contributors until they are hardened.
+GitLab posts each review as a new merge request note by default. Set
+`REVIEW_COMMENT_MODE` to `new` (the default), `update`, or `off` using a GitHub
+Actions repository variable or GitLab project/group CI/CD variable. `new` adds a
+fresh comment or note on every run. `update` edits an existing marked review
+authored by the GitHub Actions bot or GitLab token owner, creating one if none
+exists. `off` skips review generation and comment publishing.
+
+---
+
+## Deployment with Docker Compose
+
+Docker Compose runs PostgreSQL, the API and the web UI on a single Docker host.
+From the repository root, copy the example configuration and replace its
+development credentials:
+
+```bash
+cp .env.example .env
+```
+
+Set strong, unique values for `APP_PASSWORD`, `POSTGRES_PASSWORD` and `JWT_SECRET`.
+The `.env` file is ignored by Git. Change `FRONTEND_PORT` or `BACKEND_PORT` if
+their defaults (`8080` and `8001`) are already in use. Give each separate
+installation a unique `COMPOSE_PROJECT_NAME` to keep its containers and database
+volume separate.
+
+Start the application:
+
+```bash
+docker compose up --build -d
+docker compose ps
+curl -fsS http://localhost:8080/api/health
+```
+
+The web UI is available at `http://<host>:<FRONTEND_PORT>` (default port `8080`).
+If you change `FRONTEND_PORT`, use that port in the health-check URL as well.
+To load the example dataset and run its initial analysis, start the optional
+importer profile instead:
+
+```bash
+docker compose --profile import up --build -d
+```
+
+To deploy an update, pull the new source and run `docker compose up --build -d`
+again. The PostgreSQL data is stored in the `pgdata` named volume and survives
+container recreation. Stop the application while keeping its data with
+`docker compose down`. **To permanently delete the database volume as well**, run
+`docker compose down -v`.
+
+The Compose file publishes HTTP ports directly and does not configure TLS. For a
+public deployment, place it behind a TLS-terminating reverse proxy and restrict
+access to the backend port.
+
 ---
 
 ## Deployment with Ansible
@@ -192,5 +253,6 @@ backend/          FastAPI app, analysis module, importer, tests, Dockerfile
 frontend/         React + Vite + TypeScript, nginx config, Dockerfile
 data/sample/      example input files
 ansible/          playbook, group_vars/all.yml, roles deploy/import/clean_project
+scripts/          GitHub/GitLab AI review generation and comment publishing
 docker-compose.yml, Makefile, .gitlab-ci.yml, .github/workflows/ci.yml
 ```
