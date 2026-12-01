@@ -22,8 +22,9 @@ test-backend:  ## ruff + pytest inside the backend test image (SQLite in-memory)
 	docker build --target test -t causalomics-backend-test ./backend
 	docker run --rm causalomics-backend-test
 
-test-frontend: ## type-check and build the frontend bundle
+test-frontend: ## type-check, build the frontend bundle, run Vitest unit tests
 	docker build --target build -t causalomics-frontend-build ./frontend
+	docker run --rm causalomics-frontend-build npm test
 
 smoke:         ## the UI and the proxied API answer
 	curl -fsS $(APP_URL)/ > /dev/null

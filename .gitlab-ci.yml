@@ -78,6 +78,7 @@ frontend-build:
   script:
     - cd frontend
     - if [ -f package-lock.json ]; then npm ci; else npm install; fi
+    - npm test
     - npm run build
   artifacts:
     paths: [frontend/dist]
