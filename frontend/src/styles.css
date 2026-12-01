@@ -865,3 +865,12 @@ tr.significant:hover td {
     max-width: 100%;
   }
 }
+
+/* volcano plot + result view tabs */
+.tabs { gap: 8px; margin-bottom: 12px; }
+svg.volcano { width: 100%; height: auto; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+svg.volcano .grid { stroke: var(--border); stroke-width: 1; }
+svg.volcano .axis { stroke: var(--muted); stroke-width: 1; }
+svg.volcano .threshold { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 5 4; }
+svg.volcano .tick, svg.volcano .axis-title { fill: var(--muted); font-size: 12px; }
+svg.volcano .label { fill: var(--text); font-size: 11px; }

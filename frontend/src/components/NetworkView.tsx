@@ -18,6 +18,8 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
   const [expandedAnalysisIds, setExpandedAnalysisIds] = useState<string[]>([]);
   const [edgeListId, setEdgeListId] = useState("");
   const [edgeFile, setEdgeFile] = useState<File | null>(null);
+  const [idMapFile, setIdMapFile] = useState<File | null>(null);
+  const [unmappedNotice, setUnmappedNotice] = useState<string | null>(null);
   const [edgeListName, setEdgeListName] = useState("");
   const [padj, setPadj] = useState(0.05);
   const [minAbsLfc, setMinAbsLfc] = useState(1);
@@ -193,12 +195,19 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
         edgeFile,
         analysisId,
         edgeListName.trim() || undefined,
+        idMapFile,
+      );
+      setUnmappedNotice(
+        created.n_unmapped > 0
+          ? `${created.n_unmapped} edge(s) skipped: identifier not found in the mapping file.`
+          : null,
       );
       if (!isCurrentAnalysis()) return;
       await loadEdgeLists(analysisId, created.id, isCurrentAnalysis);
       if (!isCurrentAnalysis()) return;
       (event.target as HTMLFormElement).reset();
       setEdgeFile(null);
+      setIdMapFile(null);
       setEdgeListName("");
     } catch (err) {
       if (isCurrentAnalysis()) setError(errorMessage(err));
@@ -507,9 +516,19 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
                   />
                 </label>
                 <label>
+                  ID mapping (optional, e.g. STRING protein.info — maps protein IDs to gene
+                  symbols)
+                  <input
+                    type="file"
+                    accept=".csv,.tsv,.txt"
+                    onChange={(e) => setIdMapFile(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+                <label>
                   Name (optional)
                   <input value={edgeListName} onChange={(e) => setEdgeListName(e.target.value)} />
                 </label>
+                {unmappedNotice && <p className="muted small">{unmappedNotice}</p>}
                 <button type="submit" disabled={busy || !edgeFile}>
                   Upload
                 </button>

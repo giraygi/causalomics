@@ -7,6 +7,8 @@ export interface Dataset {
   groups: Record<string, number>;
 }
 
+export type AnalysisMethod = "welch" | "moderated";
+
 export type AnalysisStatus = "queued" | "running" | "done" | "failed";
 
 export interface Analysis {
@@ -17,6 +19,7 @@ export interface Analysis {
   reference_group: string | null;
   comparison_group: string | null;
   log_transform: boolean;
+  method: AnalysisMethod;
   created_at: string;
   finished_at: string | null;
 }
@@ -37,6 +40,7 @@ export interface EdgeList {
   name: string;
   created_at: string;
   n_edges: number;
+  n_unmapped: number;
 }
 
 export interface NetworkNode {
