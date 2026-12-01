@@ -55,6 +55,7 @@ def init_db() -> None:
             }
             if "analysis_id" not in columns:
                 raise
+    _add_column_if_missing("analyses", "method", "VARCHAR(20) NOT NULL DEFAULT 'welch'")
     with engine.begin() as connection:
         connection.execute(
             text(
@@ -62,6 +63,18 @@ def init_db() -> None:
                 "ON edge_lists (analysis_id)"
             )
         )
+
+
+def _add_column_if_missing(table: str, column: str, ddl: str) -> None:
+    """Minimal in-place schema upgrade for existing databases (until Alembic is added)."""
+    if column in {c["name"] for c in inspect(engine).get_columns(table)}:
+        return
+    try:
+        with engine.begin() as connection:
+            connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+    except OperationalError:  # another worker added it concurrently
+        if column not in {c["name"] for c in inspect(engine).get_columns(table)}:
+            raise
 
 
 def get_session() -> Iterator[Session]:

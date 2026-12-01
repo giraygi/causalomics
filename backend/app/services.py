@@ -37,6 +37,7 @@ def run_analysis(analysis_id: str) -> None:
                 annotation,
                 reference_group=job.reference_group,
                 log_transform=job.log_transform,
+                method=job.method,
             )
             session.add_all(
                 GeneResult(

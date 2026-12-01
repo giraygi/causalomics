@@ -11,7 +11,8 @@ Statistics
 ----------
 * Values are log2(x + pseudocount) transformed (optional, for linear-scale input).
 * log2 fold change = mean(comparison group) - mean(reference group) on the log2 scale.
-* p-values: Welch's two-sample t-test (unequal variances).
+* p-values: Welch's two-sample t-test (default) or a limma-style moderated t-test
+  (empirical-Bayes variance shrinkage, better for small n).
 * Multiple-testing correction: Benjamini-Hochberg false discovery rate.
 """
 
@@ -25,7 +26,7 @@ from typing import IO
 
 import numpy as np
 import pandas as pd
-from scipy import stats
+from scipy import special, stats
 
 CsvSource = str | Path | IO[str] | IO[bytes] | bytes
 
@@ -69,10 +70,12 @@ def _as_text(source: CsvSource) -> str:
 
 
 def _detect_delimiter(header_line: str) -> str:
-    """Comma, tab or semicolon, whichever occurs most in the header line."""
+    """Comma, tab or semicolon (whichever occurs most), else whitespace (STRING downloads)."""
     counts = {d: header_line.count(d) for d in (",", "\t", ";")}
     best = max(counts, key=counts.get)
-    return best if counts[best] > 0 else ","
+    if counts[best] > 0:
+        return best
+    return r"\s+" if len(header_line.split()) > 1 else ","
 
 
 def _read_csv(source: CsvSource, **kwargs) -> pd.DataFrame:
@@ -212,19 +215,89 @@ def benjamini_hochberg(p_values) -> np.ndarray:
     return adjusted
 
 
+def _trigamma_inverse(x: float) -> float:
+    """Solve trigamma(y) = x for y (Newton iteration, as in limma::trigammaInverse)."""
+    if x > 1e7:
+        return 1.0 / np.sqrt(x)
+    if x < 1e-6:
+        return 1.0 / x
+    y = 0.5 + 1.0 / x
+    for _ in range(50):
+        tri = special.polygamma(1, y)
+        step = tri * (1.0 - tri / x) / special.polygamma(2, y)
+        y += step
+        if -step / y < 1e-8:
+            break
+    return float(y)
+
+
+def fit_f_dist(variances, df: float) -> tuple[float, float]:
+    """Empirical-Bayes prior for gene variances (method of moments, limma::fitFDist).
+
+    Sample variances with ``df`` degrees of freedom are modelled as
+    s0^2 * F(df, d0). Returns (s0_squared, d0); d0 = inf means all genes share one variance.
+    """
+    v = np.asarray(variances, dtype=float)
+    v = v[np.isfinite(v)]
+    if v.size < 3:
+        raise AnalysisInputError("Moderated statistics need at least 3 genes with variance.")
+    median = np.median(v)
+    v = np.maximum(v, 1e-5 * (median if median > 0 else 1.0))
+    e = np.log(v) - special.digamma(df / 2) + np.log(df / 2)
+    e_mean = e.mean()
+    e_var = e.var(ddof=1) - special.polygamma(1, df / 2)
+    if e_var > 0:
+        d0 = 2.0 * _trigamma_inverse(e_var)
+        s0_sq = float(np.exp(e_mean + special.digamma(d0 / 2) - np.log(d0 / 2)))
+        return s0_sq, float(d0)
+    return float(np.exp(e_mean)), float("inf")
+
+
+def moderated_t_test(ref: np.ndarray, cmp_: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """limma-style moderated t-test (two groups, equal-variance model).
+
+    Per-gene pooled variances are shrunk towards a common prior estimated from all genes,
+    which stabilises the test when there are few samples. Returns (t, p); genes without
+    any variance get NaN.
+    """
+    n_ref, n_cmp = ref.shape[1], cmp_.shape[1]
+    df = n_ref + n_cmp - 2
+    pooled = (
+        ref.var(axis=1, ddof=1) * (n_ref - 1) + cmp_.var(axis=1, ddof=1) * (n_cmp - 1)
+    ) / df
+    usable = pooled > 0
+    s0_sq, d0 = fit_f_dist(pooled[usable], df)
+    if np.isinf(d0):
+        posterior = np.full_like(pooled, s0_sq)
+    else:
+        posterior = (d0 * s0_sq + df * pooled) / (d0 + df)
+    se = np.sqrt(posterior * (1.0 / n_ref + 1.0 / n_cmp))
+    t_stat = (cmp_.mean(axis=1) - ref.mean(axis=1)) / se
+    p_val = 2.0 * stats.t.sf(np.abs(t_stat), df + d0)
+    t_stat[~usable] = np.nan
+    p_val[~usable] = np.nan
+    return t_stat, p_val
+
+
 def differential_expression(
     expression: pd.DataFrame,
     annotation: pd.Series,
     reference_group: str | None = None,
     log_transform: bool = True,
     pseudocount: float = 1.0,
+    method: str = "welch",
 ) -> tuple[pd.DataFrame, GroupDesign]:
-    """Per-gene log2 fold change, Welch t-test p-value and BH-adjusted p-value.
+    """Per-gene log2 fold change, t-test p-value and BH-adjusted p-value.
+
+    ``method`` is "welch" (Welch t-test, default) or "moderated" (limma-style empirical-Bayes
+    moderated t-test, better for small sample sizes).
 
     Returns the result table (sorted by p-value, NaNs last) and the resolved design.
     Genes with zero variance in both groups get NaN statistics and are excluded
     from the multiple-testing correction.
     """
+    if method not in ("welch", "moderated"):
+        raise AnalysisInputError(f"Unknown method '{method}'; use 'welch' or 'moderated'.")
     design = resolve_design(expression, annotation, reference_group)
 
     values = expression
@@ -244,7 +317,10 @@ def differential_expression(
     with np.errstate(divide="ignore", invalid="ignore"), warnings.catch_warnings():
         # constant genes trigger precision warnings; they are set to NaN below
         warnings.simplefilter("ignore", RuntimeWarning)
-        t_stat, p_val = stats.ttest_ind(cmp_, ref, axis=1, equal_var=False)
+        if method == "moderated":
+            t_stat, p_val = moderated_t_test(ref, cmp_)
+        else:
+            t_stat, p_val = stats.ttest_ind(cmp_, ref, axis=1, equal_var=False)
     t_stat = np.asarray(t_stat, dtype=float)
     p_val = np.asarray(p_val, dtype=float)
 

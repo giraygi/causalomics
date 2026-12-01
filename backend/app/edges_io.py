@@ -1,12 +1,53 @@
 """Parsing of gene-gene interaction lists (simulated or exported from STRING)."""
 
+import re
+
 import pandas as pd
 
 from app.analysis import AnalysisInputError, CsvSource, _read_csv
 
 
+_TAXON_PREFIX = re.compile(r"^\d+\.")
+
+
+def _id_key(identifier: str) -> str:
+    """STRING IDs look like '9606.ENSP00000269305'; compare them without the taxon prefix."""
+    return _TAXON_PREFIX.sub("", identifier.strip())
+
+
+def load_id_map(source: CsvSource) -> dict[str, str]:
+    """Read an ID -> gene symbol mapping.
+
+    Accepts STRING's ``<taxon>.protein.info`` file (``#string_protein_id``, ``preferred_name``,
+    ...) or any table whose first two columns are the identifier and the gene symbol.
+    Taxon prefixes are ignored. Later duplicates of an ID are ignored.
+    """
+    df = _read_csv(source, dtype=str)
+    if df.shape[1] < 2:
+        raise AnalysisInputError("ID mapping needs two columns: identifier, gene symbol.")
+    cols = {c.strip().lower().lstrip("#"): c for c in df.columns}
+    id_col = cols.get("string_protein_id") or df.columns[0]
+    symbol_col = cols.get("preferred_name") or df.columns[1]
+    mapping: dict[str, str] = {}
+    for raw_id, symbol in zip(df[id_col], df[symbol_col], strict=True):
+        if isinstance(raw_id, str) and isinstance(symbol, str) and symbol.strip():
+            mapping.setdefault(_id_key(raw_id), symbol.strip())
+    if not mapping:
+        raise AnalysisInputError("ID mapping file contains no usable rows.")
+    return mapping
+
+
 def load_edges(source: CsvSource) -> pd.DataFrame:
-    """Return a DataFrame with columns gene_a, gene_b, score (score may be NaN).
+    """Parse an edge list without ID mapping (see ``load_edges_with_report``)."""
+    return load_edges_with_report(source)[0]
+
+
+def load_edges_with_report(
+    source: CsvSource, id_map: dict[str, str] | None = None
+) -> tuple[pd.DataFrame, int]:
+    """Return (edges, n_unmapped). Edges with an ID missing from ``id_map`` are dropped.
+
+    DataFrame with columns gene_a, gene_b, score (score may be NaN).
 
     Accepted layouts (comma, tab or semicolon separated, with header):
       * gene_a, gene_b[, score]
@@ -35,6 +76,18 @@ def load_edges(source: CsvSource) -> pd.DataFrame:
             "score": pd.to_numeric(df[score_col], errors="coerce") if score_col else float("nan"),
         }
     )
+    n_unmapped = 0
+    if id_map is not None:
+        mapped_a = out.gene_a.map(lambda g: id_map.get(_id_key(g)))
+        mapped_b = out.gene_b.map(lambda g: id_map.get(_id_key(g)))
+        keep = mapped_a.notna() & mapped_b.notna()
+        n_unmapped = int((~keep).sum())
+        out = out.assign(gene_a=mapped_a, gene_b=mapped_b)[keep]
+        if out.empty:
+            raise AnalysisInputError(
+                "No edges left after ID mapping: none of the edge identifiers were found "
+                "in the mapping file."
+            )
     out = out[(out.gene_a != "") & (out.gene_b != "") & (out.gene_a != out.gene_b)]
     if out["score"].max(skipna=True) > 1:
         out["score"] = out["score"] / 1000.0
@@ -44,4 +97,4 @@ def load_edges(source: CsvSource) -> pd.DataFrame:
     out = out.loc[~key.duplicated()].reset_index(drop=True)
     if out.empty:
         raise AnalysisInputError("Edge list contains no valid edges.")
-    return out
+    return out, n_unmapped

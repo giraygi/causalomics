@@ -23,7 +23,7 @@ from app import schemas, services
 from app.auth import create_access_token, require_user, verify_credentials
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.edges_io import load_edges
+from app.edges_io import load_edges_with_report, load_id_map
 from app.models import Analysis, Dataset, EdgeList, GeneResult
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -151,6 +151,10 @@ async def upload_edges(
     file: Annotated[UploadFile, File(description="Columns: gene_a, gene_b[, score]")],
     name: Annotated[str | None, Form()] = None,
     analysis_id: Annotated[str | None, Form()] = None,
+    id_map: Annotated[
+        UploadFile | None,
+        File(description="Optional ID mapping (e.g. STRING protein.info) to gene symbols"),
+    ] = None,
 ):
     analysis_id = _validated_analysis_id(session, analysis_id)
     if (
@@ -162,11 +166,17 @@ async def upload_edges(
         )
     text = await _read_upload(file, settings)
     try:
-        edges_df = load_edges(text.encode())
+        mapping = None
+        if id_map is not None and id_map.filename:
+            mapping = load_id_map((await _read_upload(id_map, settings)).encode())
+        edges_df, n_unmapped = load_edges_with_report(text.encode(), id_map=mapping)
     except de.AnalysisInputError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from None
-    return services.store_edge_list(
+    created = services.store_edge_list(
         session, name or file.filename or "edges", edges_df, analysis_id=analysis_id
+    )
+    return schemas.EdgeListOut.model_validate(created).model_copy(
+        update={"n_unmapped": n_unmapped}
     )
 
 
@@ -201,6 +211,7 @@ def start_analysis(body: schemas.AnalysisCreate, session: SessionDep, background
         dataset_id=dataset.id,
         reference_group=body.reference_group,
         log_transform=body.log_transform,
+        method=body.method,
     )
     session.add(job)
     session.commit()

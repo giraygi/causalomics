@@ -3,6 +3,7 @@ import io
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import stats
 
 from app.analysis import (
     AnalysisInputError,
@@ -181,3 +182,93 @@ def test_unknown_reference_group_rejected():
     ann = load_annotation(io.StringIO(ANN_CSV))
     with pytest.raises(AnalysisInputError, match="not found"):
         resolve_design(expr, ann, reference_group="Z")
+
+
+# --------------------------------------------------------------------------- #
+# Moderated (limma-style) statistics
+# --------------------------------------------------------------------------- #
+def test_fit_f_dist_recovers_known_prior():
+    from app.analysis import fit_f_dist
+
+    rng = np.random.default_rng(0)
+    df, d0, s0_sq = 10, 4.0, 0.25
+    true_var = s0_sq * d0 / rng.chisquare(d0, 20000)  # scaled inverse chi-square prior
+    sample_var = true_var * rng.chisquare(df, 20000) / df
+    est_s0, est_d0 = fit_f_dist(sample_var, df)
+    assert est_s0 == pytest.approx(s0_sq, rel=0.1)
+    assert est_d0 == pytest.approx(d0, rel=0.1)
+
+
+def test_fit_f_dist_homogeneous_variances_give_infinite_prior_df():
+    from app.analysis import fit_f_dist
+
+    rng = np.random.default_rng(1)
+    variances = rng.chisquare(8, 5000) / 8  # all genes share variance 1
+    s0_sq, d0 = fit_f_dist(variances, 8)
+    # (practically) no variance heterogeneity: infinite or very large prior df
+    assert d0 > 100 and s0_sq == pytest.approx(1.0, rel=0.05)
+
+
+def test_moderated_t_matches_hand_computation():
+    from app.analysis import fit_f_dist, moderated_t_test
+
+    rng = np.random.default_rng(2)
+    sd = np.exp(rng.normal(0, 0.7, 300))[:, None]  # genes differ in variance
+    ref, cmp_ = rng.normal(0, 1, (300, 4)) * sd, rng.normal(0.5, 1, (300, 4)) * sd
+    t, p = moderated_t_test(ref, cmp_)
+    pooled = (ref.var(axis=1, ddof=1) * 3 + cmp_.var(axis=1, ddof=1) * 3) / 6
+    s0_sq, d0 = fit_f_dist(pooled, 6)
+    post = (d0 * s0_sq + 6 * pooled) / (d0 + 6)
+    expected_t = (cmp_.mean(1) - ref.mean(1)) / np.sqrt(post * (1 / 4 + 1 / 4))
+    assert t == pytest.approx(expected_t)
+    assert p == pytest.approx(2 * stats.t.sf(np.abs(expected_t), 6 + d0))
+
+
+def test_moderation_shrinks_extreme_variances_and_helps_small_n():
+    """With 3 vs 3 samples a lucky tiny variance gives a huge ordinary t; moderation tempers it."""
+    from app.analysis import moderated_t_test
+
+    rng = np.random.default_rng(3)
+    ref, cmp_ = rng.normal(0, 1, (2000, 3)), rng.normal(0, 1, (2000, 3))  # no true effects
+    t_ord = stats.ttest_ind(cmp_, ref, axis=1, equal_var=True).statistic
+    t_mod, _ = moderated_t_test(ref, cmp_)
+    assert np.abs(t_mod).max() < np.abs(t_ord).max()
+    assert t_mod.std() < t_ord.std()
+
+
+def test_moderated_method_end_to_end_and_validation():
+    from app.simulate import simulate
+
+    sim = simulate(seed=5)
+    ann = sim.annotation.set_index("sample")["group"]
+    welch, _ = differential_expression(sim.expression, ann, "control", method="welch")
+    mod, _ = differential_expression(sim.expression, ann, "control", method="moderated")
+    planted = set(sim.true_up) | set(sim.true_down)
+    assert len(set(mod[mod.p_adjusted < 0.05].gene) & planted) >= 0.8 * len(planted)
+    # same fold changes, different p-values
+    a, b = welch.set_index("gene"), mod.set_index("gene").loc[welch.gene]
+    assert a.log2_fold_change.to_numpy() == pytest.approx(b.log2_fold_change.to_numpy())
+    assert not np.allclose(a.p_value, b.p_value)
+    with pytest.raises(AnalysisInputError, match="Unknown method"):
+        differential_expression(sim.expression, ann, "control", method="nope")
+
+
+def test_load_id_map_and_edge_mapping_unit():
+    from app.edges_io import load_edges_with_report, load_id_map
+
+    mapping = load_id_map(b"#string_protein_id\tpreferred_name\n9606.A\tTP53\n9606.B\tMDM2\n")
+    assert mapping == {"A": "TP53", "B": "MDM2"}  # taxon prefix is ignored
+    edges, n_unmapped = load_edges_with_report(
+        b"protein1,protein2,combined_score\n9606.A,9606.B,950\n9606.B,9606.A,950\n9606.A,9606.Z,10\n",
+        id_map=mapping,
+    )
+    assert n_unmapped == 1 and len(edges) == 1  # A-B and B-A collapse to one edge
+    assert list(edges.loc[0, ["gene_a", "gene_b"]]) == ["TP53", "MDM2"]
+    assert edges.loc[0, "score"] == pytest.approx(0.95)
+
+
+def test_whitespace_separated_string_download_is_parsed():
+    from app.edges_io import load_edges
+
+    edges = load_edges(b"protein1 protein2 combined_score\n9606.A 9606.B 900\n")
+    assert len(edges) == 1 and edges.loc[0, "score"] == pytest.approx(0.9)

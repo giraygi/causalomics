@@ -28,6 +28,7 @@ class EdgeListOut(BaseModel):
     name: str
     created_at: datetime
     n_edges: int
+    n_unmapped: int = 0  # edges dropped at upload because an ID had no mapping
 
 
 class AnalysisCreate(BaseModel):
@@ -37,6 +38,10 @@ class AnalysisCreate(BaseModel):
     )
     log_transform: bool = Field(
         default=True, description="Apply log2(x+1). Disable if values are already log-scale."
+    )
+    method: Literal["welch", "moderated"] = Field(
+        default="welch",
+        description="welch: Welch t-test. moderated: limma-style empirical-Bayes t-test.",
     )
 
 
@@ -50,6 +55,7 @@ class AnalysisOut(BaseModel):
     reference_group: str | None
     comparison_group: str | None
     log_transform: bool
+    method: Literal["welch", "moderated"]
     created_at: datetime
     finished_at: datetime | None
 
