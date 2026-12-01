@@ -2,6 +2,20 @@
 
 Notable changes to this project are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Optional limma-style moderated t-test (`method: "moderated"`), selectable in the UI and API.
+- Volcano plot of the results with adjustable adjusted-p and fold-change thresholds.
+- Optional ID mapping file for edge-list uploads (STRING `protein.info` or two-column
+  tables); space-separated STRING `protein.links` files are now parsed.
+- Frontend unit tests (Vitest, Testing Library), run by `make test-frontend` and CI.
+
+### Changed
+
+- `analyses` gained a `method` column; existing databases are upgraded in place on startup.
+
 ## [1.0.0] - 2026-12-01
 
 ### Added

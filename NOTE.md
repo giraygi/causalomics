@@ -32,6 +32,12 @@ Implementation decisions are tracked in [DECISIONS.md](DECISIONS.md).
   which is safer with 6 vs 6 samples than Student's t-test; with small n it is more
   powerful than the Mann–Whitney test, whose smallest attainable p-value with 6 vs 6
   is about 0.002 and which therefore resolves strong effects poorly after FDR correction.
+- **Moderated t-test (optional).** With 3–6 samples per group, per-gene variances are
+  noisy: a gene with a lucky small variance gets an extreme t. The moderated test
+  (limma-style empirical Bayes) shrinks each variance towards a prior fitted to all genes,
+  which stabilises p-values. It is implemented from the published moment estimators
+  (`fit_f_dist`) and unit-tested against simulated data with a known prior and a hand
+  computation, but not yet cross-checked against R/limma output.
 - **Benjamini–Hochberg FDR.** In exploratory screens controlling the false discovery
   rate is the usual trade-off; Bonferroni (family-wise error) would be overly
   conservative for 200+ correlated tests. Genes with zero variance are reported with
@@ -39,11 +45,12 @@ Implementation decisions are tracked in [DECISIONS.md](DECISIONS.md).
 
 ## What I would improve or add with more time
 
-- Moderated statistics (limma-style empirical Bayes variance shrinkage) – better for
-  small n; count-based models (DESeq2/edgeR) for raw RNA-seq counts.
-- Volcano plot, more than two groups / covariates, gene ID mapping for STRING exports.
-- Database migrations (Alembic), a real task queue (RQ/Celery) for large datasets,
-  multi-user accounts, HTTPS, frontend unit and end-to-end (Playwright) tests.
+- Cross-check the moderated test against R/limma on a shared dataset; count-based models
+  (DESeq2/edgeR or pydeseq2) for raw RNA-seq counts.
+- More than two groups / covariates (needs a design-matrix model and API/UI changes).
+- Database migrations (Alembic, replacing the small in-place column upgrade), a real task
+  queue (RQ/Celery) for large datasets, multi-user accounts, HTTPS, end-to-end
+  (Playwright) tests.
 
 Deliberately left out: user management, HTTPS/reverse proxy for production,
 Kubernetes.

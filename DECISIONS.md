@@ -19,3 +19,9 @@
 - Decision — Show a version-specific source-code link on both login and application screens to make AGPL network source access visible.
 - Decision — Centralize the AGPL source link and allow deployments to set its build-time URL so it can point to the source corresponding to the running version.
 - Decision — Run weekly Dependabot updates for GitHub Actions, Python, npm, and Docker manifests; monitor GitLab CI image pins separately.
+- Decision — Add the moderated t-test as an opt-in `method` next to Welch (default unchanged), so existing results and the importer behave as before.
+- Decision — Add `analyses.method` through the existing in-place `ALTER TABLE` pattern in `db.py` (generalised helper) instead of Alembic, which is deferred; the column defaults to 'welch'.
+- Decision — Keep zero-variance genes as NaN (excluded from FDR) in the moderated test too, matching the Welch behaviour.
+- Decision — Apply STRING ID mapping at upload time and drop unmapped edges (reporting `n_unmapped`) so stored edge lists always use the dataset's gene symbols.
+- Decision — Draw the volcano plot as dependency-free SVG with −log10 *adjusted* p on the y axis, so the threshold line matches the table's significance column.
+- Decision — Run Vitest inside the existing frontend build image via `make test-frontend` instead of adding a Dockerfile stage.

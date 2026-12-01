@@ -4,7 +4,8 @@ A small web application that makes a two-group differential expression analysis
 available to users without coding skills:
 
 1. **Analysis module** (`backend/app/analysis.py`): per-gene log2 fold change,
-   Welch's t-test and Benjamini–Hochberg FDR correction.
+   Welch's t-test (default) or a limma-style moderated t-test, with Benjamini–Hochberg
+   FDR correction.
 2. **REST API** (FastAPI): upload input files, start an analysis, poll its status,
    fetch results (JSON or CSV) and a network of significant genes. JWT-protected.
 3. **Browser UI** (React): upload, run, sortable/filterable results table and an
@@ -83,7 +84,22 @@ treat_1,treated
 ```
 
 `edges.csv` – `gene_a,gene_b[,score]`. STRING exports (`#node1 node2 ... combined_score`)
-are accepted as well; scores on a 0–1000 scale are rescaled to 0–1.
+are accepted as well, including the space-separated `protein.links` downloads; scores on a
+0–1000 scale are rescaled to 0–1.
+
+**STRING protein IDs → gene symbols.** Downloaded STRING files use protein IDs
+(`9606.ENSP…`). Upload the matching `<taxon>.protein.info.txt` (or any two-column
+`id,symbol` table) as the optional *ID mapping* file next to the edge list; the taxon
+prefix is ignored, edges with an unmapped ID are skipped and the number is reported.
+Exports from the STRING website that already contain gene names need no mapping.
+To try this with the included network, upload `data/sample/edges.csv` together with
+`data/sample/id_mapping.tsv`. The mapping is synthetic test data: it maps the example
+IDs to the same `GENE###` labels used by the network, not real protein annotations.
+
+**Statistical test.** *Welch* is the default. *Moderated* shrinks each gene's variance
+towards a prior estimated from all genes (empirical Bayes, as in limma's `eBayes`), which
+stabilises p-values for small groups. It assumes roughly equal variances within a gene
+and normally distributed log values; it is not a count model (see NOTE.md).
 
 The sample files were generated with `python -m app.simulate ../data/sample` (run in
 `backend/`, fixed seed).
@@ -127,13 +143,15 @@ curl -s -H "$AUTH" "$API/analyses/$JOB/results?format=csv" | head
 ## Tests
 
 ```bash
-make test          # backend: ruff + pytest in Docker; frontend: type-check + build
+make test          # backend: ruff + pytest in Docker; frontend: type-check + build + Vitest
 make verify        # tests, start the stack, smoke-test UI and API
 ```
 
 - `backend/tests/test_analysis.py` – statistics on simulated data with known truth
   (planted genes are found, few false positives), Welch t-test against SciPy, BH
-  against hand-computed values and `statsmodels`, input validation.
+  against hand-computed values and `statsmodels`, the moderated t-test (prior
+  recovery from simulated variances, hand computation, shrinkage), STRING ID mapping,
+  input validation.
 - `backend/tests/test_api.py` – authentication, the full upload → analyse → results →
   network flow, error responses.
 
