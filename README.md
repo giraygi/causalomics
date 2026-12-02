@@ -91,10 +91,6 @@ are accepted as well, including the space-separated `protein.links` downloads; s
 (`9606.ENSP…`). Upload the matching `<taxon>.protein.info.txt` (or any two-column
 `id,symbol` table) as the optional *ID mapping* file next to the edge list; the taxon
 prefix is ignored, edges with an unmapped ID are skipped and the number is reported.
-Exports from the STRING website that already contain gene names need no mapping.
-To try this with the included network, upload `data/sample/edges.csv` together with
-`data/sample/id_mapping.tsv`. The mapping is synthetic test data: it maps the example
-IDs to the same `GENE###` labels used by the network, not real protein annotations.
 
 **Statistical test.** *Welch* is the default. *Moderated* shrinks each gene's variance
 towards a prior estimated from all genes (empirical Bayes, as in limma's `eBayes`), which
@@ -103,6 +99,47 @@ and normally distributed log values; it is not a count model (see NOTE.md).
 
 The sample files were generated with `python -m app.simulate ../data/sample` (run in
 `backend/`, fixed seed).
+
+### Try the STRING ID mapping with the sample files
+
+`data/sample/` contains the same interactions in the format of a STRING download:
+
+| File | Content |
+| --- | --- |
+| `string_links.txt` | Edge list like STRING's `protein.links`: space-separated, both directions, scores 0–1000, protein IDs such as `9606.ENSPSIM000001` |
+| `string_protein_info.txt` | Mapping like STRING's `protein.info`: tab-separated, columns `#string_protein_id`, `preferred_name`, … |
+
+The protein IDs are **simulated** (`ENSPSIM…`), not real STRING data. Real STRING files use the
+same layout. Download `<taxon>.protein.links.<version>.txt.gz` and `<taxon>.protein.info.<version>.txt.gz`
+for your organism, unzip them and use them the same way.
+
+Without the mapping file the edges would contain protein IDs, which do not match the gene names
+in your expression table, so they could not be shown in the network. The mapping translates the
+IDs to gene symbols while uploading.
+
+**In the UI**
+
+1. On the **Analysis** tab, upload `expression.csv` and `annotation.csv` and run an analysis.
+2. Open the **Network** tab. Under *Analyses and interaction lists*, make sure the finished
+   analysis is selected ("Use this analysis").
+3. Under *Upload to selected analysis*, choose `string_links.txt` as the edge list and
+   `string_protein_info.txt` as *ID mapping (optional)*, then click **Upload**.
+4. The page reports "3 edge(s) skipped: identifier not found in the mapping file". That is
+   expected: three extra edges in the sample point to proteins that are not in the info file.
+5. Select the new list and click **Show network**.
+
+**With curl** (after the steps in the API example below, so `$AUTH`, `$API` and `$JOB` are set)
+
+```bash
+curl -s -H "$AUTH" -F analysis_id=$JOB \
+  -F file=@data/sample/string_links.txt \
+  -F id_map=@data/sample/string_protein_info.txt $API/edges
+# the response contains "n_edges": 314 and "n_unmapped": 3
+```
+
+Rules: the taxon prefix (`9606.`) is ignored; the mapping may also be any two-column table
+`id,symbol`; edges with an ID missing from the mapping are skipped and counted in `n_unmapped`;
+A–B and B–A are stored as one edge. If no ID can be mapped, the upload fails with a 422 error.
 
 ### API example (curl)
 
