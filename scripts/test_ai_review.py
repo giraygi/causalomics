@@ -23,13 +23,27 @@ class FakeResponse:
         return self.payload
 
 
-def http_error(status):
+def http_error(status, retry_delay=None):
+    body = b"service unavailable"
+    if retry_delay is not None:
+        body = json.dumps(
+            {
+                "error": {
+                    "details": [
+                        {
+                            "@type": "type.googleapis.com/google.rpc.RetryInfo",
+                            "retryDelay": retry_delay,
+                        }
+                    ]
+                }
+            }
+        ).encode("utf-8")
     return urllib.error.HTTPError(
         "https://example.test/generateContent",
         status,
         "Unavailable",
         {},
-        io.BytesIO(b"service unavailable"),
+        io.BytesIO(body),
     )
 
 
@@ -82,23 +96,32 @@ class GenerateReviewFallbackTests(unittest.TestCase):
             + ["https://example.test/fallback"],
         )
 
-    def test_falls_back_immediately_on_primary_429_quota_error(self):
+    def test_long_primary_quota_falls_back_and_short_fallback_quota_retries(self):
         response = FakeResponse(
             {"candidates": [{"content": {"parts": [{"text": "Fallback review"}]}}]}
         )
         with patch.object(
             ai_review.urllib.request,
             "urlopen",
-            side_effect=[http_error(429), response],
+            side_effect=[
+                http_error(429, "69190s"),
+                http_error(429, "27.875692053s"),
+                response,
+            ],
         ) as urlopen:
-            with patch.object(ai_review.time, "sleep"):
+            with patch.object(ai_review.time, "sleep") as sleep:
                 self.assertEqual(ai_review.generate_review(), "Fallback review")
 
         urls = [call.args[0].full_url for call in urlopen.call_args_list]
         self.assertEqual(
             urls,
-            ["https://example.test/primary", "https://example.test/fallback"],
+            [
+                "https://example.test/primary",
+                "https://example.test/fallback",
+                "https://example.test/fallback",
+            ],
         )
+        sleep.assert_called_once_with(27.875692053)
 
     def test_uses_default_fallback_url_when_no_override_is_set(self):
         response = FakeResponse(

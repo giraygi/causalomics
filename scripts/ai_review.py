@@ -17,6 +17,7 @@ COMMENT_LIMIT_BYTES = 60_000
 TRUNCATION_NOTICE = "\n\n[Review truncated to fit the comment size limit.]"
 MAX_DIFF_CHARS = 500_000
 MAX_ATTEMPTS = 5
+MAX_RATE_LIMIT_RETRY_SECONDS = 60
 RETRYABLE_STATUSES = {500, 502, 503, 504}
 FALLBACK_STATUSES = {429, 500, 502, 503, 504}
 DEFAULT_REVIEWER_URL = (
@@ -36,6 +37,30 @@ def required_env(name: str) -> str:
     return value
 
 
+def _retry_delay_seconds(error_body: str) -> float | None:
+    try:
+        payload = json.loads(error_body)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, dict) or not isinstance(payload.get("error"), dict):
+        return None
+    details = payload["error"].get("details")
+    if not isinstance(details, list):
+        return None
+    for detail in details:
+        if (
+            isinstance(detail, dict)
+            and detail.get("@type") == "type.googleapis.com/google.rpc.RetryInfo"
+        ):
+            retry_delay = detail.get("retryDelay")
+            if isinstance(retry_delay, str) and retry_delay.endswith("s"):
+                try:
+                    return float(retry_delay[:-1])
+                except ValueError:
+                    return None
+    return None
+
+
 def _request_gemini(url: str, payload: bytes, api_key: str) -> object:
     for attempt in range(MAX_ATTEMPTS):
         request = urllib.request.Request(
@@ -47,12 +72,27 @@ def _request_gemini(url: str, payload: bytes, api_key: str) -> object:
             with urllib.request.urlopen(request, timeout=90) as response:
                 return json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as error:
+            error_body = error.read().decode("utf-8", errors="replace")
+            error.close()
+            if error.code == 429:
+                retry_delay = _retry_delay_seconds(error_body)
+                if (
+                    attempt == 0
+                    and retry_delay is not None
+                    and 0 <= retry_delay <= MAX_RATE_LIMIT_RETRY_SECONDS
+                ):
+                    print(
+                        f"Gemini rate limit HTTP 429; retrying in {retry_delay:g}s "
+                        f"(attempt 2/{MAX_ATTEMPTS})."
+                    )
+                    time.sleep(retry_delay)
+                    continue
+                print("Gemini API error:", error_body)
+                raise error
             if error.code not in RETRYABLE_STATUSES or attempt == MAX_ATTEMPTS - 1:
-                print("Gemini API error:", error.read().decode("utf-8", errors="replace"))
-                error.close()
+                print("Gemini API error:", error_body)
                 raise
             retry_reason = f"HTTP {error.code}"
-            error.close()
         except (urllib.error.URLError, TimeoutError, http.client.HTTPException) as error:
             if attempt == MAX_ATTEMPTS - 1:
                 print("Gemini network error:", error)
