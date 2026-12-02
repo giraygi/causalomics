@@ -15,7 +15,9 @@ Notable changes to this project are documented here.
 ### Changed
 
 - `analyses` gained a `method` column; existing databases are upgraded in place on startup.
-- The Network tab now lets you switch datasets and refreshes the analysis list accordingly.
+- The Network tab now lets you switch datasets and refreshes the analysis list. Its
+  responsive layout places browsing, upload, and filter controls side by side on
+  larger screens, bringing the network into view sooner.
 - AI PR reviews now support a configurable Gemini fallback and quota-aware retries.
 
 ### Fixed
