@@ -15,6 +15,15 @@ Notable changes to this project are documented here.
 ### Changed
 
 - `analyses` gained a `method` column; existing databases are upgraded in place on startup.
+- The Network tab now lets you switch datasets and refreshes the analysis list accordingly.
+- AI PR reviews now support a configurable Gemini fallback and quota-aware retries.
+
+### Fixed
+
+- Moderated analyses now fall back to an equal-variance t-test when fewer than
+  three genes have usable variance instead of failing.
+- Unmapped edge counts are persisted and returned by subsequent edge-list
+  requests; existing records default to zero.
 
 ## [1.0.0] - 2026-12-01
 
