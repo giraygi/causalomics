@@ -57,11 +57,14 @@ Kubernetes.
 
 ## Tools used, including AI assistants, and how their output was checked
 
-> - The initial code draft was generated with Claude (Anthropic, Opus 5.5) based on a
->   written specification in which I specified my technology choices like docker compose, ansible, React, FastAPI and a database that I left to its choice between Neo4j and PostgreSQL; Furthermore, I specified CI/CD steps such as data import, deploy and clean project. 
-> - After this draft was generated, I used Visual Studio Code in its automatic agent with a free account. I specified the behavior of the agent in AGENTS.md file. Then I created a repository and raised issues and respective pull requests for the problems of the initial draft. In this phase, I gradually implemented an AI reviewer and made its commenting behaviour (the model and how to comment) fully configurable for both gitlab and github. 
-> - Several times, I used AI Reviews as prompts for my agent. Additionally I prompted my personal reviews.
-> - I identified problems such as inconsistencies in several components of the UI, CI/CD steps and described how they should be implemented.
+> - The initial code draft was generated with Claude (Anthropic, Opus 5.5)(the only paid choice overall) based on a
+>   written specification in which I specified my technology choices like docker compose, ansible, React, FastAPI and a database that I left to its choice between Neo4j and PostgreSQL; Furthermore, I specified essential CI/CD steps such as data import, deploy and clean project (without touching other containers in the host OS). 
+> - After this draft was generated, I used Visual Studio Code in its automatic agent with a free account. I specified the behavior of the agent in AGENTS.md file. Then I created a repository and raised issues and respective pull requests for the problems of the initial draft. In this phase, I gradually implemented a resilent AI reviewer and made its commenting behaviour (the choices of the reviewing model and how to comment) fully configurable for both gitlab and github. 
+>- I also got consultation from VS Code in Plan mode and Ask mode for implementing my ideas. 
+> - Several times, I used AI Reviews (mainly gemini-4-hydrogen) as prompts for my Copilot agent on VS Code. Additionally I prompted my personal reviews to be implemented by the agent.
+> - I deliberately allowed AI reviews to fail when the service is busy (503) or when there are too many requests by me (429) when the intended revew was not generated due to insufficient quota.
+>- I assigned Copilot Lite as reviewer in some PRs. Due to my unpaid account, I was able to make it run only in Lite mode. It gave me an extensive review on https://github.com/giraygi/causalomics/pull/25 where I resolved its reviews one by one by referencing the respective fixing commits. 
+> - I identified problems such as inconsistencies in several components of the UI, backend, CI/CD steps and described how they should be implemented.
 > - I verified the software with `make verify`, CI pipeline results, manual walkthrough of the
 >   UI, checking the statistics against SciPy/statsmodels and the simulated truth,
 >   reading every file.
