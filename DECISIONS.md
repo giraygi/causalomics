@@ -1,7 +1,7 @@
 # Decisions
 
 - Decision — Retry transient Gemini API and network errors with bounded exponential backoff so temporary service spikes do not immediately fail reviews.
-- Decision — Default to Gemini 3.8 Flash as fallback after primary retries exhaust on retryable HTTP 5xx errors, while allowing endpoint overrides or explicit opt-out.
+- Decision — Default to Gemini 3.8 Flash as fallback after primary retries exhaust on HTTP 5xx errors or immediately on HTTP 429, while allowing endpoint overrides or explicit opt-out.
 - Decision — Configure the Gemini model through a repository variable with a verified default so model changes do not require editing the embedded script.
 - Decision — Update the existing marked AI review comment on PR pushes to avoid duplicate bot comments.
 - Decision — Scope newly uploaded interaction lists to the selected analysis while retaining unscoped lists as shared legacy data for compatibility.

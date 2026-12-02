@@ -17,8 +17,8 @@ COMMENT_LIMIT_BYTES = 60_000
 TRUNCATION_NOTICE = "\n\n[Review truncated to fit the comment size limit.]"
 MAX_DIFF_CHARS = 500_000
 MAX_ATTEMPTS = 5
-RETRYABLE_STATUSES = {429, 500, 502, 503, 504}
-FALLBACK_STATUSES = {500, 502, 503, 504}
+RETRYABLE_STATUSES = {500, 502, 503, 504}
+FALLBACK_STATUSES = {429, 500, 502, 503, 504}
 DEFAULT_REVIEWER_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
     "gemini-4-hydrogen:generateContent"
@@ -116,8 +116,13 @@ def generate_review() -> str | None:
         if not fallback_url or primary_error.code not in FALLBACK_STATUSES:
             raise
 
+        failure_context = (
+            "after a rate-limit response"
+            if primary_error.code == 429
+            else "after retries"
+        )
         print(
-            f"Primary Gemini endpoint returned HTTP {primary_error.code} after retries; "
+            f"Primary Gemini endpoint returned HTTP {primary_error.code} {failure_context}; "
             "trying REVIEWER_FALLBACK_URL."
         )
         try:

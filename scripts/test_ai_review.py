@@ -82,6 +82,24 @@ class GenerateReviewFallbackTests(unittest.TestCase):
             + ["https://example.test/fallback"],
         )
 
+    def test_falls_back_immediately_on_primary_429_quota_error(self):
+        response = FakeResponse(
+            {"candidates": [{"content": {"parts": [{"text": "Fallback review"}]}}]}
+        )
+        with patch.object(
+            ai_review.urllib.request,
+            "urlopen",
+            side_effect=[http_error(429), response],
+        ) as urlopen:
+            with patch.object(ai_review.time, "sleep"):
+                self.assertEqual(ai_review.generate_review(), "Fallback review")
+
+        urls = [call.args[0].full_url for call in urlopen.call_args_list]
+        self.assertEqual(
+            urls,
+            ["https://example.test/primary", "https://example.test/fallback"],
+        )
+
     def test_uses_default_fallback_url_when_no_override_is_set(self):
         response = FakeResponse(
             {"candidates": [{"content": {"parts": [{"text": "Fallback review"}]}}]}
