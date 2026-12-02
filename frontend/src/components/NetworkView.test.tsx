@@ -47,6 +47,8 @@ const otherAnalysis: Analysis = {
   dataset_id: "dataset-two",
   reference_group: "baseline",
   comparison_group: "experiment",
+  log_transform: false,
+  method: "moderated",
 };
 
 describe("NetworkView", () => {
@@ -69,10 +71,12 @@ describe("NetworkView", () => {
     await waitFor(() =>
       expect(api.listAnalyses).toHaveBeenCalledWith("dataset-one"),
     );
+    expect(screen.getByText("Welch t-test · log2(x+1)")).toBeTruthy();
 
     fireEvent.change(datasetSelector, { target: { value: "dataset-two" } });
 
     expect(await screen.findByText("experiment vs. baseline")).toBeTruthy();
+    expect(screen.getByText("Moderated t-test · Already log-scale")).toBeTruthy();
     expect(api.listAnalyses).toHaveBeenLastCalledWith("dataset-two");
   });
 });

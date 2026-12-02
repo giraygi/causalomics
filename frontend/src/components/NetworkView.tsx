@@ -488,6 +488,10 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
                           ? `${item.comparison_group} vs. ${item.reference_group}`
                           : "Comparison pending"}
                       </span>
+                      <span className="analysis-comparison">
+                        {item.method === "moderated" ? "Moderated t-test" : "Welch t-test"} ·{" "}
+                        {item.log_transform ? "log2(x+1)" : "Already log-scale"}
+                      </span>
                     </span>
                     <span className={`analysis-status status-${item.status}`}>{item.status}</span>
                     {isSelectedAnalysis && <span className="analysis-current">Selected</span>}
