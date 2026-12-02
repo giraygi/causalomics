@@ -82,6 +82,39 @@ class GenerateReviewFallbackTests(unittest.TestCase):
             + ["https://example.test/fallback"],
         )
 
+    def test_uses_default_fallback_url_when_no_override_is_set(self):
+        response = FakeResponse(
+            {"candidates": [{"content": {"parts": [{"text": "Fallback review"}]}}]}
+        )
+        errors = [http_error(503) for _ in range(ai_review.MAX_ATTEMPTS)]
+        with patch.dict(os.environ, {"REVIEWER_FALLBACK_URL": ""}):
+            with patch.object(
+                ai_review.urllib.request,
+                "urlopen",
+                side_effect=[*errors, response],
+            ) as urlopen:
+                with patch.object(ai_review.time, "sleep"):
+                    self.assertEqual(ai_review.generate_review(), "Fallback review")
+
+        self.assertEqual(
+            urlopen.call_args.args[0].full_url,
+            ai_review.DEFAULT_REVIEWER_FALLBACK_URL,
+        )
+
+    def test_off_disables_the_default_fallback(self):
+        errors = [http_error(503) for _ in range(ai_review.MAX_ATTEMPTS)]
+        with patch.dict(os.environ, {"REVIEWER_FALLBACK_URL": "off"}):
+            with patch.object(
+                ai_review.urllib.request,
+                "urlopen",
+                side_effect=errors,
+            ) as urlopen:
+                with patch.object(ai_review.time, "sleep"):
+                    with self.assertRaises(urllib.error.HTTPError):
+                        ai_review.generate_review()
+
+        self.assertEqual(urlopen.call_count, ai_review.MAX_ATTEMPTS)
+
     def test_does_not_fall_back_for_non_retryable_client_error(self):
         with patch.object(
             ai_review.urllib.request,

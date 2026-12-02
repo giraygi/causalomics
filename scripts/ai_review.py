@@ -23,6 +23,10 @@ DEFAULT_REVIEWER_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
     "gemini-4-hydrogen:generateContent"
 )
+DEFAULT_REVIEWER_FALLBACK_URL = (
+    "https://generativelanguage.googleapis.com/v1beta/models/"
+    "gemini-3.8-flash:generateContent"
+)
 
 
 def required_env(name: str) -> str:
@@ -68,7 +72,12 @@ def _request_gemini(url: str, payload: bytes, api_key: str) -> object:
 def generate_review() -> str | None:
     api_key = required_env("REVIEWER_API_KEY")
     url = os.environ.get("REVIEWER_URL", "").strip() or DEFAULT_REVIEWER_URL
-    fallback_url = os.environ.get("REVIEWER_FALLBACK_URL", "").strip()
+    fallback_override = os.environ.get("REVIEWER_FALLBACK_URL", "").strip()
+    fallback_url = (
+        ""
+        if fallback_override.lower() == "off"
+        else fallback_override or DEFAULT_REVIEWER_FALLBACK_URL
+    )
 
     diff_path = os.environ.get("PR_DIFF_FILE", "pr_diff.txt")
     with open(diff_path, encoding="utf-8", errors="replace") as diff_file:
