@@ -83,7 +83,12 @@ def load_edges_with_report(
         mapped_a = out.gene_a.map(lambda g: id_map.get(_id_key(g)))
         mapped_b = out.gene_b.map(lambda g: id_map.get(_id_key(g)))
         keep = mapped_a.notna() & mapped_b.notna()
-        n_unmapped = int((~keep).sum())
+        missing_keys = {
+            tuple(sorted((_id_key(a), _id_key(b))))
+            for a, b, ma, mb in zip(out.gene_a, out.gene_b, mapped_a, mapped_b, strict=True)
+            if pd.isna(ma) or pd.isna(mb)
+        }
+        n_unmapped = len(missing_keys)
         out = out.assign(gene_a=mapped_a, gene_b=mapped_b)[keep]
         if out.empty:
             raise AnalysisInputError(
