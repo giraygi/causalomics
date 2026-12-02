@@ -24,8 +24,8 @@ test-backend:  ## ruff + pytest inside the backend test image (SQLite in-memory)
 	docker run --rm --label com.causalomics.project=causalomics --mount type=bind,source="$(CURDIR)/scripts",target=/scripts,readonly causalomics-backend-test sh -c 'ruff check /scripts && python -m unittest discover -s /scripts -p "test_ai_review.py"'
 
 test-frontend: ## type-check, build the frontend bundle, run Vitest unit tests
-	docker build --target build -t causalomics-frontend-build ./frontend
-	docker run --rm causalomics-frontend-build npm test
+	docker build --label com.causalomics.project=causalomics --target build -t causalomics-frontend-build ./frontend
+	docker run --rm --label com.causalomics.project=causalomics causalomics-frontend-build npm test
 
 smoke:         ## the UI and the proxied API answer
 	curl -fsS $(APP_URL)/ > /dev/null
