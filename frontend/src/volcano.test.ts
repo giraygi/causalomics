@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { niceTicks, volcanoPoints, Y_CAP } from "./volcano";
+import { niceTicks, volcanoPoints, volcanoScales, Y_CAP } from "./volcano";
 import type { GeneResult } from "./types";
 
 const row = (gene: string, lfc: number, padj: number | null): GeneResult => ({
@@ -48,5 +48,22 @@ describe("niceTicks", () => {
     const symmetric = niceTicks(-3.2, 3.2);
     expect(symmetric).toContain(0);
     expect(Math.min(...symmetric)).toBeGreaterThanOrEqual(-3.2);
+  });
+});
+
+describe("volcanoScales", () => {
+  it("computes ranges for large tables without spreading points into function arguments", () => {
+    const points = Array.from({ length: 70_000 }, (_, i) => ({
+      gene: `G${i}`,
+      x: i,
+      y: i,
+      padj: 0.05,
+      cls: "ns" as const,
+    }));
+
+    expect(volcanoScales(points)).toEqual({
+      maxAbsX: 69_999 * 1.05,
+      maxY: 69_999 * 1.05,
+    });
   });
 });

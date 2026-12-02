@@ -178,8 +178,10 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
     setSearchMessage("");
     setNetworkDataOpen(false);
     setEdgeFile(null);
+    setIdMapFile(null);
     setEdgeListName("");
     setEdgeListId("");
+    setUnmappedNotice(null);
     setError(null);
   }, [analysis?.id]);
 
@@ -197,12 +199,12 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
         edgeListName.trim() || undefined,
         idMapFile,
       );
+      if (!isCurrentAnalysis()) return;
       setUnmappedNotice(
         created.n_unmapped > 0
           ? `${created.n_unmapped} edge(s) skipped: identifier not found in the mapping file.`
           : null,
       );
-      if (!isCurrentAnalysis()) return;
       await loadEdgeLists(analysisId, created.id, isCurrentAnalysis);
       if (!isCurrentAnalysis()) return;
       (event.target as HTMLFormElement).reset();

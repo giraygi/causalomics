@@ -226,7 +226,7 @@ def _trigamma_inverse(x: float) -> float:
         tri = special.polygamma(1, y)
         step = tri * (1.0 - tri / x) / special.polygamma(2, y)
         y += step
-        if -step / y < 1e-8:
+        if abs(step) / y < 1e-8:
             break
     return float(y)
 

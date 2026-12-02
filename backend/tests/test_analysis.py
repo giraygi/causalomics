@@ -3,7 +3,7 @@ import io
 import numpy as np
 import pandas as pd
 import pytest
-from scipy import stats
+from scipy import special, stats
 
 from app.analysis import (
     AnalysisInputError,
@@ -267,8 +267,24 @@ def test_load_id_map_and_edge_mapping_unit():
     assert edges.loc[0, "score"] == pytest.approx(0.95)
 
 
+def test_load_id_map_ignores_empty_normalized_ids():
+    from app.edges_io import load_id_map
+
+    mapping = load_id_map(b"id,symbol\n9606.,EMPTY\n9606.A,ALPHA\n")
+    assert mapping == {"A": "ALPHA"}
+
+
 def test_whitespace_separated_string_download_is_parsed():
     from app.edges_io import load_edges
 
     edges = load_edges(b"protein1 protein2 combined_score\n9606.A 9606.B 900\n")
     assert len(edges) == 1 and edges.loc[0, "score"] == pytest.approx(0.9)
+
+
+@pytest.mark.parametrize("target", [0.01, 0.1, 1.0, 10.0])
+def test_trigamma_inverse_converges(target):
+    from app.analysis import _trigamma_inverse
+
+    assert special.polygamma(1, _trigamma_inverse(target)) == pytest.approx(
+        target, rel=1e-8
+    )

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { GeneResult } from "../types";
-import { niceTicks, volcanoPoints, type VolcanoClass } from "../volcano";
+import { niceTicks, volcanoPoints, volcanoScales, type VolcanoClass } from "../volcano";
 
 const W = 720;
 const H = 440;
@@ -13,10 +13,21 @@ const COLORS: Record<VolcanoClass, string> = {
 const N_LABELS = 8;
 
 export default function VolcanoPlot({ rows }: { rows: GeneResult[] }) {
-  const [padj, setPadj] = useState(0.05);
-  const [minLfc, setMinLfc] = useState(1);
+  const [padjInput, setPadjInput] = useState("0.05");
+  const [minLfcInput, setMinLfcInput] = useState("1");
+  const padjValue = Number(padjInput);
+  const padj =
+    padjInput.trim() !== "" && Number.isFinite(padjValue) && padjValue >= 0 && padjValue <= 1
+      ? padjValue
+      : 0.05;
+  const minLfcValue = Number(minLfcInput);
+  const minLfc =
+    minLfcInput.trim() !== "" && Number.isFinite(minLfcValue) && minLfcValue >= 0
+      ? minLfcValue
+      : 1;
 
   const points = useMemo(() => volcanoPoints(rows, padj, minLfc), [rows, padj, minLfc]);
+  const { maxAbsX, maxY } = useMemo(() => volcanoScales(points), [points]);
   const counts = useMemo(
     () => ({
       up: points.filter((p) => p.cls === "up").length,
@@ -26,8 +37,6 @@ export default function VolcanoPlot({ rows }: { rows: GeneResult[] }) {
     [points],
   );
 
-  const maxAbsX = Math.max(1, ...points.map((p) => Math.abs(p.x))) * 1.05;
-  const maxY = Math.max(1.5, ...points.map((p) => p.y)) * 1.05;
   const sx = (x: number) => M.left + ((x + maxAbsX) / (2 * maxAbsX)) * (W - M.left - M.right);
   const sy = (y: number) => H - M.bottom - (y / maxY) * (H - M.top - M.bottom);
   const yThreshold = -Math.log10(padj);
@@ -47,22 +56,19 @@ export default function VolcanoPlot({ rows }: { rows: GeneResult[] }) {
         <label className="inline">
           Adjusted p &lt;
           <input
-            type="number"
-            min={0.001}
-            max={1}
-            step={0.01}
-            value={padj}
-            onChange={(e) => setPadj(Math.min(1, Math.max(0.001, Number(e.target.value) || 0.05)))}
+            type="text"
+            inputMode="decimal"
+            value={padjInput}
+            onChange={(e) => setPadjInput(e.target.value)}
           />
         </label>
         <label className="inline">
           |log2 FC| ≥
           <input
-            type="number"
-            min={0}
-            step={0.1}
-            value={minLfc}
-            onChange={(e) => setMinLfc(Math.max(0, Number(e.target.value) || 0))}
+            type="text"
+            inputMode="decimal"
+            value={minLfcInput}
+            onChange={(e) => setMinLfcInput(e.target.value)}
           />
         </label>
         <span className="muted" data-testid="volcano-summary">

@@ -30,6 +30,16 @@ describe("VolcanoPlot", () => {
     expect(screen.getByTestId("volcano-summary").textContent).toContain("0 up · 0 down · 3 not significant");
   });
 
+  it("keeps intermediate threshold input and allows stricter adjusted-p cutoffs", () => {
+    render(<VolcanoPlot rows={rows} />);
+    const input = screen.getByLabelText(/Adjusted p/) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.change(input, { target: { value: "0." } });
+    expect(input.value).toBe("0.");
+    fireEvent.change(input, { target: { value: "0.0001" } });
+    expect(input.value).toBe("0.0001");
+  });
+
   it("labels significant genes", () => {
     const { container } = render(<VolcanoPlot rows={rows} />);
     const labels = [...container.querySelectorAll("text.label")].map((t) => t.textContent);

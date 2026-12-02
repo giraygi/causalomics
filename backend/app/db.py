@@ -2,7 +2,7 @@ from collections.abc import Iterator
 
 from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -72,7 +72,7 @@ def _add_column_if_missing(table: str, column: str, ddl: str) -> None:
     try:
         with engine.begin() as connection:
             connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
-    except OperationalError:  # another worker added it concurrently
+    except (OperationalError, ProgrammingError):  # another worker added it concurrently
         if column not in {c["name"] for c in inspect(engine).get_columns(table)}:
             raise
 

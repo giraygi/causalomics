@@ -168,8 +168,8 @@ async def upload_edges(
     try:
         mapping = None
         if id_map is not None and id_map.filename:
-            mapping = load_id_map((await _read_upload(id_map, settings)).encode())
-        edges_df, n_unmapped = load_edges_with_report(text.encode(), id_map=mapping)
+            mapping = load_id_map(io.StringIO(await _read_upload(id_map, settings)))
+        edges_df, n_unmapped = load_edges_with_report(io.StringIO(text), id_map=mapping)
     except de.AnalysisInputError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from None
     created = services.store_edge_list(

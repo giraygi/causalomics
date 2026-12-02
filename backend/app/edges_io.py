@@ -31,7 +31,9 @@ def load_id_map(source: CsvSource) -> dict[str, str]:
     mapping: dict[str, str] = {}
     for raw_id, symbol in zip(df[id_col], df[symbol_col], strict=True):
         if isinstance(raw_id, str) and isinstance(symbol, str) and symbol.strip():
-            mapping.setdefault(_id_key(raw_id), symbol.strip())
+            key = _id_key(raw_id)
+            if key:
+                mapping.setdefault(key, symbol.strip())
     if not mapping:
         raise AnalysisInputError("ID mapping file contains no usable rows.")
     return mapping

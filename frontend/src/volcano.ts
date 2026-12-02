@@ -10,6 +10,11 @@ export interface VolcanoPoint {
   cls: VolcanoClass;
 }
 
+export interface VolcanoScales {
+  maxAbsX: number;
+  maxY: number;
+}
+
 export const Y_CAP = 300;
 
 /** Genes without an adjusted p-value (untestable) are left out. */
@@ -31,6 +36,16 @@ export function volcanoPoints(
     });
   }
   return points;
+}
+
+export function volcanoScales(points: readonly VolcanoPoint[]): VolcanoScales {
+  let maxAbsX = 1;
+  let maxY = 1.5;
+  for (const point of points) {
+    maxAbsX = Math.max(maxAbsX, Math.abs(point.x));
+    maxY = Math.max(maxY, point.y);
+  }
+  return { maxAbsX: maxAbsX * 1.05, maxY: maxY * 1.05 };
 }
 
 /** Round-number axis ticks covering [min, max] (about `count` of them). */
