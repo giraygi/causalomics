@@ -280,6 +280,13 @@ container recreation. Stop the application while keeping its data with
 `docker compose down`. **To permanently delete the database volume as well**, run
 `docker compose down -v`.
 
+To rebuild and recreate only the backend and frontend without starting or
+recreating the database, run:
+
+```bash
+docker compose up -d --build --force-recreate --no-deps backend frontend
+```
+
 The Compose file publishes HTTP ports directly and does not configure TLS. For a
 public deployment, place it behind a TLS-terminating reverse proxy and restrict
 access to the backend port.

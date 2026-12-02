@@ -12,6 +12,8 @@ interface Props {
 
 export default function NetworkView({ analysis, onAnalysisChange, visible }: Props) {
   const [datasetAnalyses, setDatasetAnalyses] = useState<Analysis[]>([]);
+  const [datasetName, setDatasetName] = useState<string | null>(null);
+  const [datasetNameLoading, setDatasetNameLoading] = useState(false);
   const [analysesLoading, setAnalysesLoading] = useState(false);
   const [analysisEdgeLists, setAnalysisEdgeLists] = useState<Record<string, EdgeList[]>>({});
   const [edgeListsLoading, setEdgeListsLoading] = useState<Record<string, boolean>>({});
@@ -38,6 +40,38 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
   const edgeListRequestsRef = useRef(new Map<string, Promise<EdgeList[]>>());
   const activeAnalysisIdRef = useRef(analysis?.id);
   activeAnalysisIdRef.current = analysis?.id;
+
+  useEffect(() => {
+    if (!visible || !analysis) {
+      if (!analysis) setDatasetAnalyses([]);
+      setDatasetName(null);
+      setDatasetNameLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setDatasetName(null);
+    setDatasetNameLoading(true);
+    api
+      .listDatasets()
+      .then((datasets) => {
+        if (!cancelled) {
+          setDatasetName(
+            datasets.find((dataset) => dataset.id === analysis.dataset_id)?.name ?? null,
+          );
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(errorMessage(err));
+      })
+      .finally(() => {
+        if (!cancelled) setDatasetNameLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, analysis?.dataset_id]);
 
   useEffect(() => {
     if (!visible || !analysis) {
@@ -399,7 +433,11 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
         <section className="card">
           <div className="row between">
             <h2>Analyses and interaction lists</h2>
-            <span className="muted small">Selected dataset</span>
+            <span className="muted small">
+              Dataset:{" "}
+              {datasetName ??
+                (datasetNameLoading ? "Loading dataset…" : "Dataset name unavailable")}
+            </span>
           </div>
           <p className="muted small">
             Expand an analysis to browse its interaction lists. Choosing a list also selects its
