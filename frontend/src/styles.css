@@ -135,6 +135,10 @@ main {
   justify-content: space-between;
 }
 
+.network-dataset-picker {
+  flex: 0 1 20rem;
+}
+
 label {
   display: flex;
   flex-direction: column;

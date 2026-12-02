@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import cytoscape from "cytoscape";
 import { api, errorMessage } from "../api";
 import { divergingColor } from "../color";
-import type { Analysis, EdgeList, Network, NetworkNode } from "../types";
+import type { Analysis, Dataset, EdgeList, Network, NetworkNode } from "../types";
 
 interface Props {
   analysis: Analysis | null;
@@ -12,8 +12,9 @@ interface Props {
 
 export default function NetworkView({ analysis, onAnalysisChange, visible }: Props) {
   const [datasetAnalyses, setDatasetAnalyses] = useState<Analysis[]>([]);
-  const [datasetName, setDatasetName] = useState<string | null>(null);
-  const [datasetNameLoading, setDatasetNameLoading] = useState(false);
+  const [datasets, setDatasets] = useState<Dataset[]>([]);
+  const [datasetsLoading, setDatasetsLoading] = useState(false);
+  const [selectedDatasetId, setSelectedDatasetId] = useState(analysis?.dataset_id ?? "");
   const [analysesLoading, setAnalysesLoading] = useState(false);
   const [analysisEdgeLists, setAnalysisEdgeLists] = useState<Record<string, EdgeList[]>>({});
   const [edgeListsLoading, setEdgeListsLoading] = useState<Record<string, boolean>>({});
@@ -44,28 +45,21 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
   useEffect(() => {
     if (!visible || !analysis) {
       if (!analysis) setDatasetAnalyses([]);
-      setDatasetName(null);
-      setDatasetNameLoading(false);
       return;
     }
 
     let cancelled = false;
-    setDatasetName(null);
-    setDatasetNameLoading(true);
+    setDatasetsLoading(true);
     api
       .listDatasets()
-      .then((datasets) => {
-        if (!cancelled) {
-          setDatasetName(
-            datasets.find((dataset) => dataset.id === analysis.dataset_id)?.name ?? null,
-          );
-        }
+      .then((list) => {
+        if (!cancelled) setDatasets(list);
       })
       .catch((err) => {
         if (!cancelled) setError(errorMessage(err));
       })
       .finally(() => {
-        if (!cancelled) setDatasetNameLoading(false);
+        if (!cancelled) setDatasetsLoading(false);
       });
 
     return () => {
@@ -74,8 +68,12 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
   }, [visible, analysis?.dataset_id]);
 
   useEffect(() => {
-    if (!visible || !analysis) {
-      if (!analysis) setDatasetAnalyses([]);
+    setSelectedDatasetId(analysis?.dataset_id ?? "");
+  }, [analysis?.dataset_id]);
+
+  useEffect(() => {
+    if (!visible || !selectedDatasetId) {
+      setDatasetAnalyses([]);
       return;
     }
 
@@ -83,7 +81,7 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
     setAnalysesLoading(true);
     setError(null);
     api
-      .listAnalyses(analysis.dataset_id)
+      .listAnalyses(selectedDatasetId)
       .then((list) => {
         if (!cancelled) setDatasetAnalyses(list);
       })
@@ -97,7 +95,7 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
     return () => {
       cancelled = true;
     };
-  }, [visible, analysis?.dataset_id]);
+  }, [visible, selectedDatasetId]);
 
   useEffect(() => {
     if (!analysis) return;
@@ -433,15 +431,29 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
         <section className="card">
           <div className="row between">
             <h2>Analyses and interaction lists</h2>
-            <span className="muted small">
-              Dataset:{" "}
-              {datasetName ??
-                (datasetNameLoading ? "Loading dataset…" : "Dataset name unavailable")}
-            </span>
+            <label className="network-dataset-picker">
+              Dataset
+              <select
+                value={selectedDatasetId}
+                onChange={(event) => setSelectedDatasetId(event.target.value)}
+                disabled={datasetsLoading || datasets.length === 0}
+              >
+                {datasets.length === 0 && (
+                  <option value="">
+                    {datasetsLoading ? "Loading datasets…" : "Dataset unavailable"}
+                  </option>
+                )}
+                {datasets.map((dataset) => (
+                  <option key={dataset.id} value={dataset.id}>
+                    {dataset.name}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
           <p className="muted small">
-            Expand an analysis to browse its interaction lists. Choosing a list also selects its
-            analysis.
+            Choose a dataset to browse its analyses. Selecting an analysis or interaction list
+            uses it for the network below.
           </p>
           <div className="analysis-navigator">
             {analysesLoading && <p className="muted small">Loading analyses…</p>}
