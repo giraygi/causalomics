@@ -173,11 +173,13 @@ async def upload_edges(
     except de.AnalysisInputError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from None
     created = services.store_edge_list(
-        session, name or file.filename or "edges", edges_df, analysis_id=analysis_id
+        session,
+        name or file.filename or "edges",
+        edges_df,
+        analysis_id=analysis_id,
+        n_unmapped=n_unmapped,
     )
-    return schemas.EdgeListOut.model_validate(created).model_copy(
-        update={"n_unmapped": n_unmapped}
-    )
+    return schemas.EdgeListOut.model_validate(created)
 
 
 @protected.get("/edges", response_model=list[schemas.EdgeListOut], tags=["network"])

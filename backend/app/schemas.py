@@ -28,7 +28,7 @@ class EdgeListOut(BaseModel):
     name: str
     created_at: datetime
     n_edges: int
-    n_unmapped: int = 0  # edges dropped at upload because an ID had no mapping
+    n_unmapped: int
 
 
 class AnalysisCreate(BaseModel):

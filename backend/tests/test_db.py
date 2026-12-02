@@ -16,6 +16,12 @@ def test_init_db_migrates_existing_edge_lists_idempotently(monkeypatch):
                 "n_edges INTEGER NOT NULL)"
             )
         )
+        connection.execute(
+            text(
+                "INSERT INTO edge_lists (id, name, created_at, n_edges) "
+                "VALUES ('legacy', 'legacy', CURRENT_TIMESTAMP, 3)"
+            )
+        )
 
     monkeypatch.setattr(db, "engine", legacy_engine)
     db.init_db()
@@ -23,6 +29,11 @@ def test_init_db_migrates_existing_edge_lists_idempotently(monkeypatch):
 
     columns = {column["name"] for column in inspect(legacy_engine).get_columns("edge_lists")}
     assert "analysis_id" in columns
+    assert "n_unmapped" in columns
+    with legacy_engine.connect() as connection:
+        assert connection.scalar(
+            text("SELECT n_unmapped FROM edge_lists WHERE id = 'legacy'")
+        ) == 0
     indexes = {index["name"] for index in inspect(legacy_engine).get_indexes("edge_lists")}
     assert "ix_edge_lists_analysis_id" in indexes
 

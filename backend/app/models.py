@@ -44,6 +44,7 @@ class EdgeList(Base):
     name: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     n_edges: Mapped[int] = mapped_column(Integer)
+    n_unmapped: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     edges: Mapped[list["Edge"]] = relationship(cascade="all, delete-orphan")
 

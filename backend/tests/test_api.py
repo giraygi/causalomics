@@ -347,6 +347,11 @@ def test_string_edges_are_mapped_to_gene_symbols(client, auth_headers, sim_files
     )
     assert resp.status_code == 201, resp.text
     assert resp.json()["n_edges"] == 2 and resp.json()["n_unmapped"] == 1
+    listed = client.get(
+        "/api/edges", headers=auth_headers, params={"analysis_id": analysis["id"]}
+    )
+    assert listed.status_code == 200
+    assert listed.json()[0]["n_unmapped"] == 1
     with SessionLocal() as session:
         pairs = {(e.gene_a, e.gene_b) for e in session.scalars(select(Edge))}
     assert pairs == {("GENE001", "GENE002"), ("GENE002", "GENE003")}

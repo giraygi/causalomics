@@ -56,6 +56,7 @@ def init_db() -> None:
             if "analysis_id" not in columns:
                 raise
     _add_column_if_missing("analyses", "method", "VARCHAR(20) NOT NULL DEFAULT 'welch'")
+    _add_column_if_missing("edge_lists", "n_unmapped", "INTEGER NOT NULL DEFAULT 0")
     with engine.begin() as connection:
         connection.execute(
             text(
