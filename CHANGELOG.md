@@ -24,6 +24,7 @@ Notable changes to this project are documented here.
 
 - Moderated analyses now fall back to an equal-variance t-test when fewer than
   three genes have usable variance instead of failing.
+- STRING score scaling is now determined before rows with unmapped identifiers are discarded.
 - Unmapped edge counts are persisted and returned by subsequent edge-list
   requests; existing records default to zero.
 

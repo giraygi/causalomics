@@ -78,6 +78,7 @@ def load_edges_with_report(
             "score": pd.to_numeric(df[score_col], errors="coerce") if score_col else float("nan"),
         }
     )
+    normalize_string_scores = out["score"].max(skipna=True) > 1
     n_unmapped = 0
     if id_map is not None:
         mapped_a = out.gene_a.map(lambda g: id_map.get(_id_key(g)))
@@ -96,7 +97,7 @@ def load_edges_with_report(
                 "in the mapping file."
             )
     out = out[(out.gene_a != "") & (out.gene_b != "") & (out.gene_a != out.gene_b)]
-    if out["score"].max(skipna=True) > 1:
+    if normalize_string_scores:
         out["score"] = out["score"] / 1000.0
 
     # undirected: keep one row per unordered pair

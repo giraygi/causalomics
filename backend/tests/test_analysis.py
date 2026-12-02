@@ -324,6 +324,18 @@ def test_load_id_map_and_edge_mapping_unit():
     assert edges.loc[0, "score"] == pytest.approx(0.95)
 
 
+def test_string_score_scale_includes_unmapped_rows():
+    from app.edges_io import load_edges_with_report
+
+    edges, n_unmapped = load_edges_with_report(
+        b"protein1,protein2,combined_score\nA,B,1\nA,Z,500\n",
+        id_map={"A": "TP53", "B": "MDM2"},
+    )
+
+    assert n_unmapped == 1
+    assert edges.loc[0, "score"] == pytest.approx(0.001)
+
+
 def test_whitespace_separated_string_download_is_parsed():
     from app.edges_io import load_edges
 
