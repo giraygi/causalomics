@@ -283,3 +283,92 @@ def test_unknown_dataset_returns_404(client, auth_headers):
 def test_results_of_unknown_analysis_returns_404(client, auth_headers):
     resp = client.get("/api/analyses/missing/results", headers=auth_headers)
     assert resp.status_code == 404
+
+
+# --------------------------------------------------------------------------- #
+# Moderated statistics and STRING ID mapping
+# --------------------------------------------------------------------------- #
+def _wait_done(client, headers, analysis_id):
+    body = client.get(f"/api/analyses/{analysis_id}", headers=headers).json()
+    assert body["status"] == "done", body
+    return body
+
+
+def test_method_defaults_to_welch_and_moderated_can_be_selected(client, auth_headers, sim_files):
+    dataset = _upload_dataset(client, auth_headers, sim_files).json()
+    default = client.post("/api/analyses", headers=auth_headers, json={"dataset_id": dataset["id"]})
+    assert default.json()["method"] == "welch"
+    moderated = client.post(
+        "/api/analyses",
+        headers=auth_headers,
+        json={"dataset_id": dataset["id"], "method": "moderated"},
+    )
+    assert moderated.status_code == 202 and moderated.json()["method"] == "moderated"
+    assert _wait_done(client, auth_headers, moderated.json()["id"])["method"] == "moderated"
+    rows = client.get(
+        f"/api/analyses/{moderated.json()['id']}/results", headers=auth_headers
+    ).json()
+    assert len(rows) == 200 and any(r["p_adjusted"] < 0.05 for r in rows)
+
+
+def test_unknown_method_is_rejected(client, auth_headers, sim_files):
+    dataset = _upload_dataset(client, auth_headers, sim_files).json()
+    resp = client.post(
+        "/api/analyses", headers=auth_headers, json={"dataset_id": dataset["id"], "method": "x"}
+    )
+    assert resp.status_code == 422
+
+
+STRING_EDGES = (
+    "protein1 protein2 combined_score\n"
+    "9606.ENSP1 9606.ENSP2 900\n"
+    "9606.ENSP2 9606.ENSP3 700\n"
+    "9606.ENSP1 9606.ENSP9 500\n"  # ENSP9 is not in the mapping
+)
+STRING_INFO = (
+    "#string_protein_id\tpreferred_name\tprotein_size\tannotation\n"
+    "9606.ENSP1\tGENE001\t10\tx\n9606.ENSP2\tGENE002\t10\tx\n9606.ENSP3\tGENE003\t10\tx\n"
+)
+
+
+def test_string_edges_are_mapped_to_gene_symbols(client, auth_headers, sim_files):
+    dataset = _upload_dataset(client, auth_headers, sim_files).json()
+    analysis = client.post(
+        "/api/analyses", headers=auth_headers, json={"dataset_id": dataset["id"]}
+    ).json()
+    resp = client.post(
+        "/api/edges",
+        headers=auth_headers,
+        data={"analysis_id": analysis["id"]},
+        files={
+            "file": ("string.tsv", STRING_EDGES.encode(), "text/plain"),
+            "id_map": ("protein.info.txt", STRING_INFO.encode(), "text/plain"),
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["n_edges"] == 2 and resp.json()["n_unmapped"] == 1
+    listed = client.get(
+        "/api/edges", headers=auth_headers, params={"analysis_id": analysis["id"]}
+    )
+    assert listed.status_code == 200
+    assert listed.json()[0]["n_unmapped"] == 1
+    with SessionLocal() as session:
+        pairs = {(e.gene_a, e.gene_b) for e in session.scalars(select(Edge))}
+    assert pairs == {("GENE001", "GENE002"), ("GENE002", "GENE003")}
+
+
+def test_id_map_with_no_overlap_returns_422(client, auth_headers, sim_files):
+    dataset = _upload_dataset(client, auth_headers, sim_files).json()
+    analysis = client.post(
+        "/api/analyses", headers=auth_headers, json={"dataset_id": dataset["id"]}
+    ).json()
+    resp = client.post(
+        "/api/edges",
+        headers=auth_headers,
+        data={"analysis_id": analysis["id"]},
+        files={
+            "file": ("string.tsv", STRING_EDGES.encode(), "text/plain"),
+            "id_map": ("map.csv", b"id,symbol\nENSPX,GENEX\n", "text/csv"),
+        },
+    )
+    assert resp.status_code == 422 and "mapping" in resp.json()["detail"]

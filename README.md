@@ -4,7 +4,8 @@ A small web application that makes a two-group differential expression analysis
 available to users without coding skills:
 
 1. **Analysis module** (`backend/app/analysis.py`): per-gene log2 fold change,
-   Welch's t-test and Benjamini–Hochberg FDR correction.
+   Welch's t-test (default) or a limma-style moderated t-test, with Benjamini–Hochberg
+   FDR correction.
 2. **REST API** (FastAPI): upload input files, start an analysis, poll its status,
    fetch results (JSON or CSV) and a network of significant genes. JWT-protected.
 3. **Browser UI** (React): upload, run, sortable/filterable results table and an
@@ -32,7 +33,9 @@ The `import` profile loads an example dataset (200 genes, 6 vs 6 samples) and an
 list, and runs a first analysis, so results are visible right away.
 
 Without example data: `docker compose up --build`, then upload the files from
-`data/sample/` in the UI.
+`data/sample/` in the UI. To try the STRING mapping, upload `string_links.txt` as the edge
+list and `string_protein_info.txt` as the *ID mapping* file (after running an analysis on
+`expression.csv` and `annotation.csv`); the UI should report 3 skipped edges.
 
 | URL | |
 | --- | --- |
@@ -83,10 +86,63 @@ treat_1,treated
 ```
 
 `edges.csv` – `gene_a,gene_b[,score]`. STRING exports (`#node1 node2 ... combined_score`)
-are accepted as well; scores on a 0–1000 scale are rescaled to 0–1.
+are accepted as well, including the space-separated `protein.links` downloads; scores on a
+0–1000 scale are rescaled to 0–1.
+
+**STRING protein IDs → gene symbols.** Downloaded STRING files use protein IDs
+(`9606.ENSP…`). Upload the matching `<taxon>.protein.info.txt` (or any two-column
+`id,symbol` table) as the optional *ID mapping* file next to the edge list; the taxon
+prefix is ignored, edges with an unmapped ID are skipped and the number is reported.
+Exports from the STRING website that already contain gene names need no mapping.
+
+**Statistical test.** *Welch* is the default. *Moderated* shrinks each gene's variance
+towards a prior estimated from all genes (empirical Bayes, as in limma's `eBayes`), which
+stabilises p-values for small groups. It assumes roughly equal variances within a gene
+and normally distributed log values; it is not a count model (see NOTE.md).
 
 The sample files were generated with `python -m app.simulate ../data/sample` (run in
 `backend/`, fixed seed).
+
+### Try the STRING ID mapping with the sample files
+
+`data/sample/` contains the same interactions in the format of a STRING download:
+
+| File | Content |
+| --- | --- |
+| `string_links.txt` | Edge list like STRING's `protein.links`: space-separated, both directions, scores 0–1000, protein IDs such as `9606.ENSPSIM000001` |
+| `string_protein_info.txt` | Mapping like STRING's `protein.info`: tab-separated, columns `#string_protein_id`, `preferred_name`, … |
+
+The protein IDs are **simulated** (`ENSPSIM…`), not real STRING data. Real STRING files use the
+same layout. Download `<taxon>.protein.links.<version>.txt.gz` and `<taxon>.protein.info.<version>.txt.gz`
+for your organism, unzip them and use them the same way.
+
+Without the mapping file the edges would contain protein IDs, which do not match the gene names
+in your expression table, so they could not be shown in the network. The mapping translates the
+IDs to gene symbols while uploading.
+
+**In the UI**
+
+1. On the **Analysis** tab, upload `expression.csv` and `annotation.csv` and run an analysis.
+2. Open the **Network** tab. Under *Analyses and interaction lists*, make sure the finished
+   analysis is selected ("Use this analysis").
+3. Under *Upload to selected analysis*, choose `string_links.txt` as the edge list and
+   `string_protein_info.txt` as *ID mapping (optional)*, then click **Upload**.
+4. The page reports "3 edge(s) skipped: identifier not found in the mapping file". That is
+   expected: three extra edges in the sample point to proteins that are not in the info file.
+5. Select the new list and click **Show network**.
+
+**With curl** (after the steps in the API example below, so `$AUTH`, `$API` and `$JOB` are set)
+
+```bash
+curl -s -H "$AUTH" -F analysis_id=$JOB \
+  -F file=@data/sample/string_links.txt \
+  -F id_map=@data/sample/string_protein_info.txt $API/edges
+# the response contains "n_edges": 314 and "n_unmapped": 3
+```
+
+Rules: the taxon prefix (`9606.`) is ignored; the mapping may also be any two-column table
+`id,symbol`; edges with an ID missing from the mapping are skipped and counted in `n_unmapped`;
+A–B and B–A are stored as one edge. If no ID can be mapped, the upload fails with a 422 error.
 
 ### API example (curl)
 
@@ -127,13 +183,15 @@ curl -s -H "$AUTH" "$API/analyses/$JOB/results?format=csv" | head
 ## Tests
 
 ```bash
-make test          # backend: ruff + pytest in Docker; frontend: type-check + build
+make test          # backend: ruff + pytest in Docker; frontend: type-check + build + Vitest
 make verify        # tests, start the stack, smoke-test UI and API
 ```
 
 - `backend/tests/test_analysis.py` – statistics on simulated data with known truth
   (planted genes are found, few false positives), Welch t-test against SciPy, BH
-  against hand-computed values and `statsmodels`, input validation.
+  against hand-computed values and `statsmodels`, the moderated t-test (prior
+  recovery from simulated variances, hand computation, shrinkage), STRING ID mapping,
+  input validation.
 - `backend/tests/test_api.py` – authentication, the full upload → analyse → results →
   network flow, error responses.
 
@@ -153,7 +211,14 @@ Without Docker: `cd backend && pip install -r requirements-dev.txt && pytest`.
 The AI review jobs require `REVIEWER_API_KEY` and, on GitLab, `GITLAB_API_TOKEN` as
 CI/CD secrets. `REVIEWER_URL` can be set as a GitHub Actions repository variable or
 a GitLab project/group CI/CD variable; when unset, the reviewer script uses its
-default Gemini endpoint. GitHub reviews run when a same-repository pull request
+default Gemini endpoint. By default, `gemini-3.8-flash` is used as the fallback
+after primary retries are exhausted for retryable HTTP 5xx errors, or immediately
+when the primary returns HTTP 429. A 429 with a Gemini retry hint of 60 seconds or
+less is retried once before failing over. Set `REVIEWER_FALLBACK_URL` in the same
+variable scope to override the endpoint, or set it to `off` to disable fallback.
+The fallback uses the same API key and retry policy; other errors, including
+authentication and invalid-model errors, do not trigger it. GitHub reviews run when
+a same-repository pull request
 opens and on associated source-branch pushes; the workflow retrieves the diff
 locally with Git. GitHub's push and same-repository PR workflows and GitLab's
 same-project merge-request job execute `scripts/ai_review.py` from the PR/MR
@@ -214,6 +279,13 @@ again. The PostgreSQL data is stored in the `pgdata` named volume and survives
 container recreation. Stop the application while keeping its data with
 `docker compose down`. **To permanently delete the database volume as well**, run
 `docker compose down -v`.
+
+To rebuild and recreate only the backend and frontend without starting or
+recreating the database, run:
+
+```bash
+docker compose up -d --build --force-recreate --no-deps backend frontend
+```
 
 The Compose file publishes HTTP ports directly and does not configure TLS. For a
 public deployment, place it behind a TLS-terminating reverse proxy and restrict

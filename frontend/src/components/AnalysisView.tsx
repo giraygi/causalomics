@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, api, errorMessage } from "../api";
-import type { Analysis, Dataset, GeneResult } from "../types";
+import type { Analysis, AnalysisMethod, Dataset, GeneResult } from "../types";
 import ResultsTable from "./ResultsTable";
+import VolcanoPlot from "./VolcanoPlot";
 
 interface Props {
   analysis: Analysis | null;
@@ -12,6 +13,7 @@ const POLL_MS = 1000;
 const MAX_DATASET_RETRIES = 5;
 
 export default function AnalysisView({ analysis, onAnalysisChange }: Props) {
+  const analysisRef = useRef(analysis);
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [datasetsLoading, setDatasetsLoading] = useState(false);
   const [datasetsError, setDatasetsError] = useState<string | null>(null);
@@ -20,6 +22,11 @@ export default function AnalysisView({ analysis, onAnalysisChange }: Props) {
   const [analyses, setAnalyses] = useState<Analysis[]>([]);
   const [referenceGroup, setReferenceGroup] = useState<string>("");
   const [logTransform, setLogTransform] = useState(true);
+  const [method, setMethod] = useState<AnalysisMethod>("welch");
+  useEffect(() => {
+    setMethod(analysis?.method ?? "welch");
+  }, [analysis?.id, analysis?.method]);
+  const [view, setView] = useState<"table" | "volcano">("table");
   const [results, setResults] = useState<GeneResult[] | null>(null);
 
   const [expressionFile, setExpressionFile] = useState<File | null>(null);
@@ -31,6 +38,14 @@ export default function AnalysisView({ analysis, onAnalysisChange }: Props) {
 
   const dataset = datasets.find((d) => d.id === datasetId) ?? null;
   const groups = dataset ? Object.keys(dataset.groups).sort() : [];
+
+  useEffect(() => {
+    analysisRef.current = analysis;
+  }, [analysis]);
+
+  useEffect(() => {
+    if (analysis?.dataset_id) setDatasetId(analysis.dataset_id);
+  }, [analysis?.dataset_id]);
 
   const loadDatasets = useCallback(async () => {
     setDatasetsLoading(true);
@@ -108,6 +123,14 @@ export default function AnalysisView({ analysis, onAnalysisChange }: Props) {
         const list = await api.listAnalyses(datasetId);
         if (cancelled) return;
         setAnalyses(list);
+
+        const selectedAnalysis = analysisRef.current;
+        if (
+          selectedAnalysis?.dataset_id === datasetId &&
+          list.some((item) => item.id === selectedAnalysis.id)
+        ) {
+          return;
+        }
 
         onAnalysisChange(list.find((item) => item.status === "done") ?? list[0] ?? null);
       } catch (err) {
@@ -189,6 +212,7 @@ export default function AnalysisView({ analysis, onAnalysisChange }: Props) {
         dataset_id: datasetId,
         reference_group: referenceGroup || null,
         log_transform: logTransform,
+        method,
       });
       setAnalyses((list) => [started, ...list]);
       onAnalysisChange(started);
@@ -288,6 +312,13 @@ export default function AnalysisView({ analysis, onAnalysisChange }: Props) {
                 />
                 Apply log2(x+1) — untick if values are already log-scale
               </label>
+              <label>
+                Statistical test
+                <select value={method} onChange={(e) => setMethod(e.target.value as AnalysisMethod)}>
+                  <option value="welch">Welch t-test</option>
+                  <option value="moderated">Moderated t-test (limma-style, small n)</option>
+                </select>
+              </label>
               <button className="primary" onClick={run} disabled={busy || running}>
                 {running ? "Running…" : "Start analysis"}
               </button>
@@ -312,7 +343,10 @@ export default function AnalysisView({ analysis, onAnalysisChange }: Props) {
             </label>
           )}
           <p className="muted small">
-            Welch's t-test per gene, Benjamini–Hochberg FDR correction.
+            {method === "moderated"
+              ? "Empirical-Bayes moderated t-test per gene (variance shrinkage), "
+              : "Welch's t-test per gene, "}
+            Benjamini–Hochberg FDR correction.
           </p>
         </div>
       </section>
@@ -331,12 +365,30 @@ export default function AnalysisView({ analysis, onAnalysisChange }: Props) {
         </div>
         {analysis?.status === "done" && (
           <p className="muted">
-            {analysis.comparison_group} vs. {analysis.reference_group} (reference)
+            {analysis.comparison_group} vs. {analysis.reference_group} (reference) ·{" "}
+            {analysis.method === "moderated" ? "moderated t-test" : "Welch t-test"}
           </p>
         )}
         {running && <p className="muted">Analysis is running…</p>}
         {!analysis && <p className="muted">Upload data and start an analysis.</p>}
-        {results && <ResultsTable rows={results} />}
+        {results && (
+          <>
+            <div className="row tabs" role="tablist" aria-label="Result views">
+              {(["table", "volcano"] as const).map((v) => (
+                <button
+                  key={v}
+                  role="tab"
+                  aria-selected={view === v}
+                  className={view === v ? "primary" : undefined}
+                  onClick={() => setView(v)}
+                >
+                  {v === "table" ? "Table" : "Volcano plot"}
+                </button>
+              ))}
+            </div>
+            {view === "table" ? <ResultsTable rows={results} /> : <VolcanoPlot rows={results} />}
+          </>
+        )}
       </section>
     </div>
   );

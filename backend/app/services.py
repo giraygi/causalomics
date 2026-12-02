@@ -37,6 +37,7 @@ def run_analysis(analysis_id: str) -> None:
                 annotation,
                 reference_group=job.reference_group,
                 log_transform=job.log_transform,
+                method=job.method,
             )
             session.add_all(
                 GeneResult(
@@ -111,9 +112,18 @@ def build_network(
 
 
 def store_edge_list(
-    session: Session, name: str, edges_df, analysis_id: str | None = None
+    session: Session,
+    name: str,
+    edges_df,
+    analysis_id: str | None = None,
+    n_unmapped: int = 0,
 ) -> EdgeList:
-    edge_list = EdgeList(name=name, analysis_id=analysis_id, n_edges=len(edges_df))
+    edge_list = EdgeList(
+        name=name,
+        analysis_id=analysis_id,
+        n_edges=len(edges_df),
+        n_unmapped=n_unmapped,
+    )
     session.add(edge_list)
     session.flush()
     session.add_all(

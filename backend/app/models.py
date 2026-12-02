@@ -44,6 +44,7 @@ class EdgeList(Base):
     name: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     n_edges: Mapped[int] = mapped_column(Integer)
+    n_unmapped: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     edges: Mapped[list["Edge"]] = relationship(cascade="all, delete-orphan")
 
@@ -72,6 +73,7 @@ class Analysis(Base):
     reference_group: Mapped[str | None] = mapped_column(String(100), nullable=True)
     comparison_group: Mapped[str | None] = mapped_column(String(100), nullable=True)
     log_transform: Mapped[bool] = mapped_column(default=True)
+    method: Mapped[str] = mapped_column(String(20), default="welch")  # welch|moderated
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

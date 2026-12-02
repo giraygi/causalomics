@@ -2,7 +2,7 @@ from collections.abc import Iterator
 
 from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -55,6 +55,8 @@ def init_db() -> None:
             }
             if "analysis_id" not in columns:
                 raise
+    _add_column_if_missing("analyses", "method", "VARCHAR(20) NOT NULL DEFAULT 'welch'")
+    _add_column_if_missing("edge_lists", "n_unmapped", "INTEGER NOT NULL DEFAULT 0")
     with engine.begin() as connection:
         connection.execute(
             text(
@@ -62,6 +64,18 @@ def init_db() -> None:
                 "ON edge_lists (analysis_id)"
             )
         )
+
+
+def _add_column_if_missing(table: str, column: str, ddl: str) -> None:
+    """Minimal in-place schema upgrade for existing databases (until Alembic is added)."""
+    if column in {c["name"] for c in inspect(engine).get_columns(table)}:
+        return
+    try:
+        with engine.begin() as connection:
+            connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+    except (OperationalError, ProgrammingError):  # another worker added it concurrently
+        if column not in {c["name"] for c in inspect(engine).get_columns(table)}:
+            raise
 
 
 def get_session() -> Iterator[Session]:

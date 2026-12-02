@@ -1,4 +1,11 @@
-import type { Analysis, Dataset, EdgeList, GeneResult, Network } from "./types";
+import type {
+  Analysis,
+  AnalysisMethod,
+  Dataset,
+  EdgeList,
+  GeneResult,
+  Network,
+} from "./types";
 
 const TOKEN_KEY = "causalomics_token";
 
@@ -108,6 +115,7 @@ export const api = {
     dataset_id: string;
     reference_group: string | null;
     log_transform: boolean;
+    method: AnalysisMethod;
   }) => request<Analysis>("/analyses", jsonBody(body)),
 
   getAnalysis: (id: string) => request<Analysis>(`/analyses/${id}`),
@@ -130,9 +138,15 @@ export const api = {
     return request<EdgeList[]>(`/edges${query}`);
   },
 
-  uploadEdges(file: File, analysisId: string, name?: string): Promise<EdgeList> {
+  uploadEdges(
+    file: File,
+    analysisId: string,
+    name?: string,
+    idMap?: File | null,
+  ): Promise<EdgeList> {
     const form = new FormData();
     form.append("file", file);
+    if (idMap) form.append("id_map", idMap);
     form.append("analysis_id", analysisId);
     if (name) form.append("name", name);
     return request<EdgeList>("/edges", { method: "POST", body: form });

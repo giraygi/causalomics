@@ -28,7 +28,7 @@ backend-lint:
   stage: lint
   script:
     - pip install ruff
-    - ruff check backend
+    - ruff check backend scripts
 
 ansible-syntax:
   extends: .python
@@ -64,6 +64,7 @@ backend-test:
     - cd backend
     - pip install -r requirements-dev.txt
     - pytest --junitxml=report.xml
+    - python3 -m unittest discover -s ../scripts -p "test_ai_review.py"
   artifacts:
     when: always
     reports:
@@ -78,6 +79,7 @@ frontend-build:
   script:
     - cd frontend
     - if [ -f package-lock.json ]; then npm ci; else npm install; fi
+    - npm test
     - npm run build
   artifacts:
     paths: [frontend/dist]

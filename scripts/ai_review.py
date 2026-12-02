@@ -17,10 +17,16 @@ COMMENT_LIMIT_BYTES = 60_000
 TRUNCATION_NOTICE = "\n\n[Review truncated to fit the comment size limit.]"
 MAX_DIFF_CHARS = 500_000
 MAX_ATTEMPTS = 5
-RETRYABLE_STATUSES = {429, 500, 502, 503, 504}
+MAX_RATE_LIMIT_RETRY_SECONDS = 60
+RETRYABLE_STATUSES = {500, 502, 503, 504}
+FALLBACK_STATUSES = {429, 500, 502, 503, 504}
 DEFAULT_REVIEWER_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
     "gemini-4-hydrogen:generateContent"
+)
+DEFAULT_REVIEWER_FALLBACK_URL = (
+    "https://generativelanguage.googleapis.com/v1beta/models/"
+    "gemini-3.8-flash:generateContent"
 )
 
 
@@ -31,9 +37,87 @@ def required_env(name: str) -> str:
     return value
 
 
+def _retry_delay_seconds(error_body: str) -> float | None:
+    try:
+        payload = json.loads(error_body)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, dict) or not isinstance(payload.get("error"), dict):
+        return None
+    details = payload["error"].get("details")
+    if not isinstance(details, list):
+        return None
+    for detail in details:
+        if (
+            isinstance(detail, dict)
+            and detail.get("@type") == "type.googleapis.com/google.rpc.RetryInfo"
+        ):
+            retry_delay = detail.get("retryDelay")
+            if isinstance(retry_delay, str) and retry_delay.endswith("s"):
+                try:
+                    return float(retry_delay[:-1])
+                except ValueError:
+                    return None
+    return None
+
+
+def _request_gemini(url: str, payload: bytes, api_key: str) -> object:
+    for attempt in range(MAX_ATTEMPTS):
+        request = urllib.request.Request(
+            url,
+            data=payload,
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            error_body = error.read().decode("utf-8", errors="replace")
+            error.close()
+            if error.code == 429:
+                retry_delay = _retry_delay_seconds(error_body)
+                if (
+                    attempt == 0
+                    and retry_delay is not None
+                    and 0 <= retry_delay <= MAX_RATE_LIMIT_RETRY_SECONDS
+                ):
+                    print(
+                        f"Gemini rate limit HTTP 429; retrying in {retry_delay:g}s "
+                        f"(attempt 2/{MAX_ATTEMPTS})."
+                    )
+                    time.sleep(retry_delay)
+                    continue
+                print("Gemini API error:", error_body)
+                raise error
+            if error.code not in RETRYABLE_STATUSES or attempt == MAX_ATTEMPTS - 1:
+                print("Gemini API error:", error_body)
+                raise
+            retry_reason = f"HTTP {error.code}"
+        except (urllib.error.URLError, TimeoutError, http.client.HTTPException) as error:
+            if attempt == MAX_ATTEMPTS - 1:
+                print("Gemini network error:", error)
+                raise
+            retry_reason = f"network error: {error}"
+
+        delay = min(2 ** (attempt + 1), 30)
+        print(
+            f"Gemini request failed with {retry_reason}; retrying in {delay}s "
+            f"(attempt {attempt + 2}/{MAX_ATTEMPTS})."
+        )
+        time.sleep(delay)
+
+    raise RuntimeError("Gemini request exhausted retries without a response.")
+
+
 def generate_review() -> str | None:
     api_key = required_env("REVIEWER_API_KEY")
     url = os.environ.get("REVIEWER_URL", "").strip() or DEFAULT_REVIEWER_URL
+    fallback_override = os.environ.get("REVIEWER_FALLBACK_URL", "").strip()
+    fallback_url = (
+        ""
+        if fallback_override.lower() == "off"
+        else fallback_override or DEFAULT_REVIEWER_FALLBACK_URL
+    )
 
     diff_path = os.environ.get("PR_DIFF_FILE", "pr_diff.txt")
     with open(diff_path, encoding="utf-8", errors="replace") as diff_file:
@@ -66,34 +150,32 @@ def generate_review() -> str | None:
         {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0}}
     ).encode("utf-8")
 
-    for attempt in range(MAX_ATTEMPTS):
-        request = urllib.request.Request(
-            url,
-            data=payload,
-            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+    try:
+        result = _request_gemini(url, payload, api_key)
+    except urllib.error.HTTPError as primary_error:
+        if not fallback_url or primary_error.code not in FALLBACK_STATUSES:
+            raise
+
+        failure_context = (
+            "after a rate-limit response"
+            if primary_error.code == 429
+            else "after retries"
+        )
+        print(
+            f"Primary Gemini endpoint returned HTTP {primary_error.code} {failure_context}; "
+            "trying REVIEWER_FALLBACK_URL."
         )
         try:
-            with urllib.request.urlopen(request, timeout=90) as response:
-                result = json.loads(response.read().decode("utf-8"))
-            break
-        except urllib.error.HTTPError as error:
-            if error.code not in RETRYABLE_STATUSES or attempt == MAX_ATTEMPTS - 1:
-                print("Gemini API error:", error.read().decode("utf-8", errors="replace"))
-                raise
-            retry_reason = f"HTTP {error.code}"
-            error.close()
-        except (urllib.error.URLError, TimeoutError, http.client.HTTPException) as error:
-            if attempt == MAX_ATTEMPTS - 1:
-                print("Gemini network error:", error)
-                raise
-            retry_reason = f"network error: {error}"
-
-        delay = min(2 ** (attempt + 1), 30)
-        print(
-            f"Gemini request failed with {retry_reason}; retrying in {delay}s "
-            f"(attempt {attempt + 2}/{MAX_ATTEMPTS})."
-        )
-        time.sleep(delay)
+            result = _request_gemini(fallback_url, payload, api_key)
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            http.client.HTTPException,
+        ) as fallback_error:
+            raise RuntimeError(
+                f"Primary Gemini endpoint failed with HTTP {primary_error.code}; "
+                f"fallback endpoint also failed: {fallback_error}"
+            ) from fallback_error
 
     if not isinstance(result, dict):
         raise RuntimeError("Gemini returned an unexpected response payload.")

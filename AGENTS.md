@@ -41,7 +41,7 @@ Ansible locally; run everything in containers.
 
 ## Key commands
 - `make test`, `make up`, `make import`, `make smoke`, `make verify`, `make clean`
-- Statistics: Welch t-test on log2(x+1), Benjamini-Hochberg; see backend/app/analysis.py.
+- Statistics: Welch t-test (default) or moderated t-test on log2(x+1), Benjamini-Hochberg; see backend/app/analysis.py.
 
 ## Out of scope
-User management, HTTPS, Neo4j, Kubernetes, additional statistical methods.
+User management, HTTPS, Neo4j, Kubernetes, count-based models, multi-group designs.

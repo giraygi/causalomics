@@ -1,9 +1,11 @@
 # Decisions
 
 - Decision — Retry transient Gemini API and network errors with bounded exponential backoff so temporary service spikes do not immediately fail reviews.
+- Decision — Default to Gemini 3.8 Flash as fallback after retryable 5xx failures or long 429 quotas; honor a single short RetryInfo delay to handle per-minute quotas.
 - Decision — Configure the Gemini model through a repository variable with a verified default so model changes do not require editing the embedded script.
 - Decision — Update the existing marked AI review comment on PR pushes to avoid duplicate bot comments.
 - Decision — Scope newly uploaded interaction lists to the selected analysis while retaining unscoped lists as shared legacy data for compatibility.
+- Decision — Persist each edge list's unmapped-edge count so POST and GET responses agree; existing records default to zero.
 - Decision — Reject edge uploads only for failed analyses; keep queued/running uploads supported for the importer workflow.
 - Decision — Limit automatic dataset-load retries to five retries so persistent failures can be retried explicitly in the UI.
 - Decision — Require the AI reviewer to emit the merge-ready sentence only when there are no actionable issues or worthwhile improvements.
@@ -13,9 +15,16 @@
 - Decision — Trigger GitHub reviews on PR open and source-branch pushes for pre-merge feedback; run branch-code review workflows only for trusted same-repository contributors until hardened.
 - Decision — Keep the interface refresh CSS-first and dependency-free so responsive styling can improve without changing established workflows.
 - Decision — Keep Cytoscape’s built-in CoSE layout and add accessible controls and graph data lists instead of introducing a visualization plugin.
-- Decision — Scope network analysis navigation to the selected dataset and load interaction lists as analyses are expanded to keep browsing focused and responsive.
+- Decision — Let network users browse analyses by dataset, load interaction lists as analyses are expanded, and change the active analysis only when explicitly selected.
 - Decision — License the project under GNU AGPL version 3 so network users receive the corresponding source-code rights.
 - Decision — Record the first release as 1.0.0 in the changelog, matching the backend and frontend package metadata.
 - Decision — Show a version-specific source-code link on both login and application screens to make AGPL network source access visible.
 - Decision — Centralize the AGPL source link and allow deployments to set its build-time URL so it can point to the source corresponding to the running version.
 - Decision — Run weekly Dependabot updates for GitHub Actions, Python, npm, and Docker manifests; monitor GitLab CI image pins separately.
+- Decision — Add the moderated t-test as an opt-in `method` next to Welch (default unchanged), so existing results and the importer behave as before.
+- Decision — Fall back to an unmoderated equal-variance t-test when fewer than three genes can inform the moderated variance prior, so valid small datasets remain analyzable.
+- Decision — Add `analyses.method` through the existing in-place `ALTER TABLE` pattern in `db.py` (generalised helper) instead of Alembic, which is deferred; the column defaults to 'welch'.
+- Decision — Keep zero-variance genes as NaN (excluded from FDR) in the moderated test too, matching the Welch behaviour.
+- Decision — Apply STRING ID mapping at upload time and drop unmapped edges (reporting `n_unmapped`) so stored edge lists always use the dataset's gene symbols.
+- Decision — Draw the volcano plot as dependency-free SVG with −log10 *adjusted* p on the y axis, so the threshold line matches the table's significance column.
+- Decision — Run Vitest inside the existing frontend build image via `make test-frontend` instead of adding a Dockerfile stage.

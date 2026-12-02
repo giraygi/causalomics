@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import cytoscape from "cytoscape";
 import { api, errorMessage } from "../api";
 import { divergingColor } from "../color";
-import type { Analysis, EdgeList, Network, NetworkNode } from "../types";
+import type { Analysis, Dataset, EdgeList, Network, NetworkNode } from "../types";
 
 interface Props {
   analysis: Analysis | null;
@@ -12,12 +12,17 @@ interface Props {
 
 export default function NetworkView({ analysis, onAnalysisChange, visible }: Props) {
   const [datasetAnalyses, setDatasetAnalyses] = useState<Analysis[]>([]);
+  const [datasets, setDatasets] = useState<Dataset[]>([]);
+  const [datasetsLoading, setDatasetsLoading] = useState(false);
+  const [selectedDatasetId, setSelectedDatasetId] = useState(analysis?.dataset_id ?? "");
   const [analysesLoading, setAnalysesLoading] = useState(false);
   const [analysisEdgeLists, setAnalysisEdgeLists] = useState<Record<string, EdgeList[]>>({});
   const [edgeListsLoading, setEdgeListsLoading] = useState<Record<string, boolean>>({});
   const [expandedAnalysisIds, setExpandedAnalysisIds] = useState<string[]>([]);
   const [edgeListId, setEdgeListId] = useState("");
   const [edgeFile, setEdgeFile] = useState<File | null>(null);
+  const [idMapFile, setIdMapFile] = useState<File | null>(null);
+  const [unmappedNotice, setUnmappedNotice] = useState<string | null>(null);
   const [edgeListName, setEdgeListName] = useState("");
   const [padj, setPadj] = useState(0.05);
   const [minAbsLfc, setMinAbsLfc] = useState(1);
@@ -44,10 +49,39 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
     }
 
     let cancelled = false;
+    setDatasetsLoading(true);
+    api
+      .listDatasets()
+      .then((list) => {
+        if (!cancelled) setDatasets(list);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(errorMessage(err));
+      })
+      .finally(() => {
+        if (!cancelled) setDatasetsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, analysis?.dataset_id]);
+
+  useEffect(() => {
+    setSelectedDatasetId(analysis?.dataset_id ?? "");
+  }, [analysis?.dataset_id]);
+
+  useEffect(() => {
+    if (!visible || !selectedDatasetId) {
+      setDatasetAnalyses([]);
+      return;
+    }
+
+    let cancelled = false;
     setAnalysesLoading(true);
     setError(null);
     api
-      .listAnalyses(analysis.dataset_id)
+      .listAnalyses(selectedDatasetId)
       .then((list) => {
         if (!cancelled) setDatasetAnalyses(list);
       })
@@ -61,7 +95,7 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
     return () => {
       cancelled = true;
     };
-  }, [visible, analysis?.dataset_id]);
+  }, [visible, selectedDatasetId]);
 
   useEffect(() => {
     if (!analysis) return;
@@ -176,8 +210,10 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
     setSearchMessage("");
     setNetworkDataOpen(false);
     setEdgeFile(null);
+    setIdMapFile(null);
     setEdgeListName("");
     setEdgeListId("");
+    setUnmappedNotice(null);
     setError(null);
   }, [analysis?.id]);
 
@@ -193,12 +229,19 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
         edgeFile,
         analysisId,
         edgeListName.trim() || undefined,
+        idMapFile,
       );
       if (!isCurrentAnalysis()) return;
+      setUnmappedNotice(
+        created.n_unmapped > 0
+          ? `${created.n_unmapped} edge(s) skipped: identifier not found in the mapping file.`
+          : null,
+      );
       await loadEdgeLists(analysisId, created.id, isCurrentAnalysis);
       if (!isCurrentAnalysis()) return;
       (event.target as HTMLFormElement).reset();
       setEdgeFile(null);
+      setIdMapFile(null);
       setEdgeListName("");
     } catch (err) {
       if (isCurrentAnalysis()) setError(errorMessage(err));
@@ -383,146 +426,189 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
   const maxAbs = network?.max_abs_log2_fold_change ?? 0;
 
   return (
-    <div className="grid">
+    <div className="grid network-view-grid">
       {analysis ? (
-        <section className="card">
-          <div className="row between">
-            <h2>Analyses and interaction lists</h2>
-            <span className="muted small">Selected dataset</span>
-          </div>
-          <p className="muted small">
-            Expand an analysis to browse its interaction lists. Choosing a list also selects its
-            analysis.
-          </p>
-          <div className="analysis-navigator">
-            {analysesLoading && <p className="muted small">Loading analyses…</p>}
-            {!analysesLoading && datasetAnalyses.length === 0 && (
-              <p className="muted small">No analyses are available for this dataset.</p>
-            )}
-            {datasetAnalyses.map((item) => {
-              const lists = analysisEdgeLists[item.id];
-              const isSelectedAnalysis = item.id === analysis.id;
-              return (
-                <details
-                  key={item.id}
-                  className="analysis-group"
-                  open={expandedAnalysisIds.includes(item.id)}
-                  onToggle={(event) => {
-                    const isOpen = event.currentTarget.open;
-                    setExpandedAnalysisIds((current) =>
-                      isOpen
-                        ? current.includes(item.id)
-                          ? current
-                          : [...current, item.id]
-                        : current.filter((id) => id !== item.id),
-                    );
-                    if (isOpen) void loadAnalysisEdgeLists(item.id);
-                  }}
-                >
-                  <summary className="analysis-group-summary">
-                    <span className="analysis-summary-main">
-                      <strong>{new Date(item.created_at).toLocaleString()}</strong>
-                      <span className="analysis-comparison">
-                        {item.comparison_group && item.reference_group
-                          ? `${item.comparison_group} vs. ${item.reference_group}`
-                          : "Comparison pending"}
-                      </span>
-                    </span>
-                    <span className={`analysis-status status-${item.status}`}>{item.status}</span>
-                    {isSelectedAnalysis && <span className="analysis-current">Selected</span>}
-                  </summary>
-                  <div className="analysis-group-content">
-                    <button
-                      type="button"
-                      className="analysis-use-button"
-                      aria-pressed={isSelectedAnalysis}
-                      disabled={isSelectedAnalysis}
-                      onClick={() => selectAnalysisAndList(item)}
-                    >
-                      {isSelectedAnalysis ? "Selected analysis" : "Use this analysis"}
-                    </button>
-                    {edgeListsLoading[item.id] && (
-                      <p className="muted small">Loading interaction lists…</p>
+        <section className="card network-setup-card">
+          <div className="network-setup-grid">
+            <div className="network-analysis-browser">
+              <div className="row between">
+                <h2>Analyses and interaction lists</h2>
+                <label className="network-dataset-picker">
+                  Dataset
+                  <select
+                    value={selectedDatasetId}
+                    onChange={(event) => setSelectedDatasetId(event.target.value)}
+                    disabled={datasetsLoading || datasets.length === 0}
+                  >
+                    {datasets.length === 0 && (
+                      <option value="">
+                        {datasetsLoading ? "Loading datasets…" : "Dataset unavailable"}
+                      </option>
                     )}
-                    {lists && lists.length > 0 && (
-                      <ul className="analysis-edge-list">
-                        {lists.map((list) => {
-                          const isSelectedList =
-                            isSelectedAnalysis && edgeListId === list.id;
-                          return (
-                            <li key={list.id}>
-                              <button
-                                type="button"
-                                className={
-                                  isSelectedList
-                                    ? "analysis-edge-option selected"
-                                    : "analysis-edge-option"
-                                }
-                                aria-pressed={isSelectedList}
-                                onClick={() => selectAnalysisAndList(item, list.id)}
-                              >
-                                <span>
-                                  <strong>{list.name}</strong>
-                                  {list.analysis_id === null && (
-                                    <span className="shared-list-badge">Shared</span>
-                                  )}
-                                </span>
-                                <span className="muted small">
-                                  {list.n_edges} interactions
-                                </span>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                    {!edgeListsLoading[item.id] && lists?.length === 0 && (
-                      <p className="muted small">
-                        No interaction lists yet. Select this analysis, then upload one below.
-                      </p>
-                    )}
-                  </div>
-                </details>
-              );
-            })}
-          </div>
-
-          <div className="analysis-upload">
-            <h3>Upload to selected analysis</h3>
-            <p className="muted small">
-              {analysis.comparison_group && analysis.reference_group
-                ? `${analysis.comparison_group} vs. ${analysis.reference_group}`
-                : "Analysis"}{" "}
-              · {new Date(analysis.created_at).toLocaleString()}
-            </p>
-            {analysis.status === "done" ? (
-              <form key={analysis.id} onSubmit={uploadEdges} className="stack">
-                <label>
-                  Upload edge list (CSV: gene_a, gene_b[, score] — STRING exports also work)
-                  <input
-                    type="file"
-                    accept=".csv,.tsv,.txt"
-                    onChange={(e) => setEdgeFile(e.target.files?.[0] ?? null)}
-                    required
-                  />
+                    {datasets.map((dataset) => (
+                      <option key={dataset.id} value={dataset.id}>
+                        {dataset.name}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-                <label>
-                  Name (optional)
-                  <input value={edgeListName} onChange={(e) => setEdgeListName(e.target.value)} />
-                </label>
-                <button type="submit" disabled={busy || !edgeFile}>
-                  Upload
-                </button>
-              </form>
-            ) : (
+              </div>
               <p className="muted small">
-                Uploading an interaction list is available after this analysis finishes.
+                Choose a dataset to browse its analyses. Selecting an analysis or interaction list
+                uses it for the network below.
               </p>
-            )}
+              <div className="analysis-navigator">
+                {analysesLoading && <p className="muted small">Loading analyses…</p>}
+                {!analysesLoading && datasetAnalyses.length === 0 && (
+                  <p className="muted small">No analyses are available for this dataset.</p>
+                )}
+                {datasetAnalyses.map((item) => {
+                  const lists = analysisEdgeLists[item.id];
+                  const isSelectedAnalysis = item.id === analysis.id;
+                  return (
+                    <details
+                      key={item.id}
+                      className="analysis-group"
+                      open={expandedAnalysisIds.includes(item.id)}
+                      onToggle={(event) => {
+                        const isOpen = event.currentTarget.open;
+                        setExpandedAnalysisIds((current) =>
+                          isOpen
+                            ? current.includes(item.id)
+                              ? current
+                              : [...current, item.id]
+                            : current.filter((id) => id !== item.id),
+                        );
+                        if (isOpen) void loadAnalysisEdgeLists(item.id);
+                      }}
+                    >
+                      <summary className="analysis-group-summary">
+                        <span className="analysis-summary-main">
+                          <strong>{new Date(item.created_at).toLocaleString()}</strong>
+                          <span className="analysis-comparison">
+                            {item.comparison_group && item.reference_group
+                              ? `${item.comparison_group} vs. ${item.reference_group}`
+                              : "Comparison pending"}
+                          </span>
+                          <span className="analysis-comparison">
+                            {item.method === "moderated" ? "Moderated t-test" : "Welch t-test"} ·{" "}
+                            {item.log_transform ? "log2(x+1)" : "Already log-scale"}
+                          </span>
+                        </span>
+                        <span className={`analysis-status status-${item.status}`}>
+                          {item.status}
+                        </span>
+                        {isSelectedAnalysis && (
+                          <span className="analysis-current">Selected</span>
+                        )}
+                      </summary>
+                      <div className="analysis-group-content">
+                        <button
+                          type="button"
+                          className="analysis-use-button"
+                          aria-pressed={isSelectedAnalysis}
+                          disabled={isSelectedAnalysis}
+                          onClick={() => selectAnalysisAndList(item)}
+                        >
+                          {isSelectedAnalysis ? "Selected analysis" : "Use this analysis"}
+                        </button>
+                        {edgeListsLoading[item.id] && (
+                          <p className="muted small">Loading interaction lists…</p>
+                        )}
+                        {lists && lists.length > 0 && (
+                          <ul className="analysis-edge-list">
+                            {lists.map((list) => {
+                              const isSelectedList =
+                                isSelectedAnalysis && edgeListId === list.id;
+                              return (
+                                <li key={list.id}>
+                                  <button
+                                    type="button"
+                                    className={
+                                      isSelectedList
+                                        ? "analysis-edge-option selected"
+                                        : "analysis-edge-option"
+                                    }
+                                    aria-pressed={isSelectedList}
+                                    onClick={() => selectAnalysisAndList(item, list.id)}
+                                  >
+                                    <span>
+                                      <strong>{list.name}</strong>
+                                      {list.analysis_id === null && (
+                                        <span className="shared-list-badge">Shared</span>
+                                      )}
+                                    </span>
+                                    <span className="muted small">
+                                      {list.n_edges} interactions
+                                    </span>
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                        {!edgeListsLoading[item.id] && lists?.length === 0 && (
+                          <p className="muted small">
+                            No interaction lists yet. Select this analysis, then upload one below.
+                          </p>
+                        )}
+                      </div>
+                    </details>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="analysis-upload">
+              <h3>Upload to selected analysis</h3>
+              <p className="muted small">
+                {analysis.comparison_group && analysis.reference_group
+                  ? `${analysis.comparison_group} vs. ${analysis.reference_group}`
+                  : "Analysis"}{" "}
+                · {new Date(analysis.created_at).toLocaleString()}
+              </p>
+              {analysis.status === "done" ? (
+                <form key={analysis.id} onSubmit={uploadEdges} className="stack">
+                  <label>
+                    Upload edge list (CSV: gene_a, gene_b[, score] — STRING exports also work)
+                    <input
+                      type="file"
+                      accept=".csv,.tsv,.txt"
+                      onChange={(e) => setEdgeFile(e.target.files?.[0] ?? null)}
+                      required
+                    />
+                  </label>
+                  <label>
+                    ID mapping (optional, e.g. STRING protein.info — maps protein IDs to gene
+                    symbols)
+                    <input
+                      type="file"
+                      accept=".csv,.tsv,.txt"
+                      onChange={(e) => setIdMapFile(e.target.files?.[0] ?? null)}
+                    />
+                  </label>
+                  <label>
+                    Name (optional)
+                    <input
+                      value={edgeListName}
+                      onChange={(e) => setEdgeListName(e.target.value)}
+                    />
+                  </label>
+                  {unmappedNotice && <p className="muted small">{unmappedNotice}</p>}
+                  <button type="submit" disabled={busy || !edgeFile}>
+                    Upload
+                  </button>
+                </form>
+              ) : (
+                <p className="muted small">
+                  Uploading an interaction list is available after this analysis finishes.
+                </p>
+              )}
+            </div>
           </div>
         </section>
       ) : (
-        <section className="card">
+        <section className="card network-setup-card">
           <h2>Analysis and interaction lists</h2>
           <p className="muted">
             Select or run an analysis in the Analysis tab to browse its interaction lists.
@@ -534,7 +620,7 @@ export default function NetworkView({ analysis, onAnalysisChange, visible }: Pro
 
       {analysis?.status === "done" ? (
         <>
-          <section className="card">
+          <section className="card network-filter-card">
             <h2>Filter</h2>
             <div className="stack">
               <label>
