@@ -22,6 +22,9 @@ export default function AnalysisView({ analysis, onAnalysisChange }: Props) {
   const [referenceGroup, setReferenceGroup] = useState<string>("");
   const [logTransform, setLogTransform] = useState(true);
   const [method, setMethod] = useState<AnalysisMethod>("welch");
+  useEffect(() => {
+    setMethod(analysis?.method ?? "welch");
+  }, [analysis?.id, analysis?.method]);
   const [view, setView] = useState<"table" | "volcano">("table");
   const [results, setResults] = useState<GeneResult[] | null>(null);
 
