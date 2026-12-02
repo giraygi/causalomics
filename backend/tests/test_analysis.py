@@ -184,6 +184,21 @@ def test_unknown_reference_group_rejected():
         resolve_design(expr, ann, reference_group="Z")
 
 
+def test_load_id_map_ignores_empty_normalized_ids():
+    from app.edges_io import load_id_map
+
+    mapping = load_id_map(b"id,symbol\n9606.,EMPTY\n9606.A,ALPHA\n")
+    assert mapping == {"A": "ALPHA"}
+
+
+@pytest.mark.parametrize("target", [0.01, 0.1, 1.0, 10.0])
+def test_trigamma_inverse_converges(target):
+    from app.analysis import _trigamma_inverse
+
+    assert special.polygamma(1, _trigamma_inverse(target)) == pytest.approx(
+        target, rel=1e-8
+    )
+
 # --------------------------------------------------------------------------- #
 # Moderated (limma-style) statistics
 # --------------------------------------------------------------------------- #
@@ -267,13 +282,6 @@ def test_load_id_map_and_edge_mapping_unit():
     assert edges.loc[0, "score"] == pytest.approx(0.95)
 
 
-def test_load_id_map_ignores_empty_normalized_ids():
-    from app.edges_io import load_id_map
-
-    mapping = load_id_map(b"id,symbol\n9606.,EMPTY\n9606.A,ALPHA\n")
-    assert mapping == {"A": "ALPHA"}
-
-
 def test_whitespace_separated_string_download_is_parsed():
     from app.edges_io import load_edges
 
@@ -281,10 +289,36 @@ def test_whitespace_separated_string_download_is_parsed():
     assert len(edges) == 1 and edges.loc[0, "score"] == pytest.approx(0.9)
 
 
-@pytest.mark.parametrize("target", [0.01, 0.1, 1.0, 10.0])
-def test_trigamma_inverse_converges(target):
-    from app.analysis import _trigamma_inverse
+def test_string_converter_taxon_roundtrip():
+    from app.edges_io import load_edges_with_report, load_id_map
+    from app.simulate import to_string_format
 
-    assert special.polygamma(1, _trigamma_inverse(target)) == pytest.approx(
-        target, rel=1e-8
+    edges = pd.DataFrame(
+        {"gene_a": ["G1", "G1", "G2"], "gene_b": ["G2", "G3", "G3"], "score": [0.9, 0.5, 0.7]}
     )
+    links, info = to_string_format(edges, taxon="10090", id_prefix="ENSMUSPSIM")
+    assert "10090.ENSMUSPSIM000001" in links
+    mapped, n_unmapped = load_edges_with_report(links.encode(), id_map=load_id_map(info.encode()))
+    assert n_unmapped == 3 and len(mapped) == 3
+    assert {tuple(sorted(r)) for r in mapped[["gene_a", "gene_b"]].to_numpy()} == {
+        ("G1", "G2"), ("G1", "G3"), ("G2", "G3"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("folder", "taxon", "prefix"),
+    [("sample", "9606", "ENSPSIM"), ("sample2", "10090", "ENSMUSPSIM")],
+)
+def test_committed_string_samples_match_their_edges(folder, taxon, prefix):
+    """The STRING-style sample files must stay in sync with edges.csv (skipped outside the repo)."""
+    from pathlib import Path
+
+    from app.simulate import to_string_format
+
+    directory = Path(__file__).resolve().parents[2] / "data" / folder
+    if not (directory / "string_links.txt").exists():
+        pytest.skip("sample data not available in this environment")
+    edges = pd.read_csv(directory / "edges.csv")
+    links, info = to_string_format(edges, taxon=taxon, id_prefix=prefix)
+    assert (directory / "string_links.txt").read_text() == links
+    assert (directory / "string_protein_info.txt").read_text() == info

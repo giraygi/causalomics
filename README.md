@@ -33,7 +33,9 @@ The `import` profile loads an example dataset (200 genes, 6 vs 6 samples) and an
 list, and runs a first analysis, so results are visible right away.
 
 Without example data: `docker compose up --build`, then upload the files from
-`data/sample/` in the UI.
+`data/sample/` in the UI. To try the STRING mapping, upload `string_links.txt` as the edge
+list and `string_protein_info.txt` as the *ID mapping* file (after running an analysis on
+`expression.csv` and `annotation.csv`); the UI should report 3 skipped edges.
 
 | URL | |
 | --- | --- |
@@ -91,6 +93,7 @@ are accepted as well, including the space-separated `protein.links` downloads; s
 (`9606.ENSP…`). Upload the matching `<taxon>.protein.info.txt` (or any two-column
 `id,symbol` table) as the optional *ID mapping* file next to the edge list; the taxon
 prefix is ignored, edges with an unmapped ID are skipped and the number is reported.
+Exports from the STRING website that already contain gene names need no mapping.
 
 **Statistical test.** *Welch* is the default. *Moderated* shrinks each gene's variance
 towards a prior estimated from all genes (empirical Bayes, as in limma's `eBayes`), which

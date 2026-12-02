@@ -93,8 +93,70 @@ def write_files(data: SimulatedData, outdir: Path) -> dict[str, Path]:
     return paths
 
 
+def to_string_format(
+    edges: pd.DataFrame,
+    n_unmapped_edges: int = 3,
+    taxon: str = "9606",
+    id_prefix: str = "ENSPSIM",
+) -> tuple[str, str]:
+    """STRING-style files for the simulated edges (simulated IDs, not real STRING data).
+
+    Returns (``protein.links`` text, ``protein.info`` text). Like real STRING downloads, links are
+    space-separated, list every edge in both directions and use a 0-1000 score; protein IDs carry
+    the taxon prefix (``taxon``, e.g. ``9606.``). ``n_unmapped_edges`` extra edges point at
+    proteins that are missing from the info file, to demonstrate the "skipped edges" report.
+    """
+    genes = sorted(set(edges.gene_a) | set(edges.gene_b))
+    protein = {g: f"{taxon}.{id_prefix}{i:06d}" for i, g in enumerate(genes, start=1)}
+    lines = ["protein1 protein2 combined_score"]
+    for row in edges.itertuples():
+        score = int(round(row.score * 1000))
+        lines.append(f"{protein[row.gene_a]} {protein[row.gene_b]} {score}")
+        lines.append(f"{protein[row.gene_b]} {protein[row.gene_a]} {score}")
+    for i in range(n_unmapped_edges):
+        lines.append(f"{protein[genes[i]]} {taxon}.{id_prefix}9{i:05d} 500")  # not in the info file
+    info = ["#string_protein_id\tpreferred_name\tprotein_size\tannotation"]
+    info += [f"{protein[g]}\t{g}\t300\tsimulated protein for {g}" for g in genes]
+    return "\n".join(lines) + "\n", "\n".join(info) + "\n"
+
+
+def write_string_files(data: SimulatedData, outdir: Path) -> dict[str, Path]:
+    links, info = to_string_format(data.edges)
+    paths = {
+        "string_links": outdir / "string_links.txt",
+        "string_protein_info": outdir / "string_protein_info.txt",
+    }
+    paths["string_links"].write_text(links)
+    paths["string_protein_info"].write_text(info)
+    return paths
+
+
+def write_string_files_for_dir(
+    directory: Path, taxon: str = "9606", id_prefix: str = "ENSPSIM"
+) -> dict[str, Path]:
+    """Create STRING-style files from an existing ``edges.csv`` (columns gene_a, gene_b, score)."""
+    edges = pd.read_csv(directory / "edges.csv")
+    links, info = to_string_format(edges, taxon=taxon, id_prefix=id_prefix)
+    paths = {
+        "string_links": directory / "string_links.txt",
+        "string_protein_info": directory / "string_protein_info.txt",
+    }
+    paths["string_links"].write_text(links)
+    paths["string_protein_info"].write_text(info)
+    return paths
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "string":
+        # python -m app.simulate string <dir> [taxon] [id_prefix]
+        # e.g. python -m app.simulate string ../data/sample2 10090 ENSMUSPSIM
+        directory = Path(sys.argv[2])
+        extra = sys.argv[3:5]
+        for name, path in write_string_files_for_dir(directory, *extra).items():
+            print(f"{name}: {path}")
+        raise SystemExit(0)
     target = Path(sys.argv[1] if len(sys.argv) > 1 else "data/sample")
-    written = write_files(simulate(), target)
+    sim = simulate()
+    written = {**write_files(sim, target), **write_string_files(sim, target)}
     for name, path in written.items():
         print(f"{name}: {path}")
