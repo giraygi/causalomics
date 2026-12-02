@@ -71,6 +71,7 @@ jobs:
           REVIEW_PLATFORM: github
           REVIEWER_API_KEY: ${{ secrets.REVIEWER_API_KEY }}
           REVIEWER_URL: ${{ vars.REVIEWER_URL }}
+          REVIEWER_FALLBACK_URL: ${{ vars.REVIEWER_FALLBACK_URL }}
           REVIEW_COMMENT_MODE: ${{ vars.REVIEW_COMMENT_MODE }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ steps.pr.outputs.pr_number }}

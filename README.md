@@ -211,7 +211,11 @@ Without Docker: `cd backend && pip install -r requirements-dev.txt && pytest`.
 The AI review jobs require `REVIEWER_API_KEY` and, on GitLab, `GITLAB_API_TOKEN` as
 CI/CD secrets. `REVIEWER_URL` can be set as a GitHub Actions repository variable or
 a GitLab project/group CI/CD variable; when unset, the reviewer script uses its
-default Gemini endpoint. GitHub reviews run when a same-repository pull request
+default Gemini endpoint. Optionally set `REVIEWER_FALLBACK_URL` in the same variable
+scope to use a secondary model endpoint after primary retries are exhausted for
+retryable HTTP 5xx service errors. The fallback uses the same API key and retry policy; other
+errors, including authentication, invalid-model, and rate-limit errors, do not
+trigger it. GitHub reviews run when a same-repository pull request
 opens and on associated source-branch pushes; the workflow retrieves the diff
 locally with Git. GitHub's push and same-repository PR workflows and GitLab's
 same-project merge-request job execute `scripts/ai_review.py` from the PR/MR
