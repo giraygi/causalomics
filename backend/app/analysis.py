@@ -257,8 +257,9 @@ def moderated_t_test(ref: np.ndarray, cmp_: np.ndarray) -> tuple[np.ndarray, np.
     """limma-style moderated t-test (two groups, equal-variance model).
 
     Per-gene pooled variances are shrunk towards a common prior estimated from all genes,
-    which stabilises the test when there are few samples. Returns (t, p); genes without
-    any variance get NaN.
+    which stabilises the test when there are few samples. When fewer than three genes have
+    variance, it falls back to an unmoderated equal-variance t-test. Returns (t, p); genes
+    without any variance get NaN.
     """
     n_ref, n_cmp = ref.shape[1], cmp_.shape[1]
     df = n_ref + n_cmp - 2
@@ -266,6 +267,20 @@ def moderated_t_test(ref: np.ndarray, cmp_: np.ndarray) -> tuple[np.ndarray, np.
         ref.var(axis=1, ddof=1) * (n_ref - 1) + cmp_.var(axis=1, ddof=1) * (n_cmp - 1)
     ) / df
     usable = pooled > 0
+    if np.count_nonzero(usable) < 3:
+        t_stat = np.full(pooled.shape, np.nan)
+        p_val = np.full(pooled.shape, np.nan)
+        if usable.any():
+            fallback_t, fallback_p = stats.ttest_ind(
+                cmp_[usable],
+                ref[usable],
+                axis=1,
+                equal_var=True,
+            )
+            t_stat[usable] = fallback_t
+            p_val[usable] = fallback_p
+        return t_stat, p_val
+
     s0_sq, d0 = fit_f_dist(pooled[usable], df)
     if np.isinf(d0):
         posterior = np.full_like(pooled, s0_sq)

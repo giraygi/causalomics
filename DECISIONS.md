@@ -20,6 +20,7 @@
 - Decision — Centralize the AGPL source link and allow deployments to set its build-time URL so it can point to the source corresponding to the running version.
 - Decision — Run weekly Dependabot updates for GitHub Actions, Python, npm, and Docker manifests; monitor GitLab CI image pins separately.
 - Decision — Add the moderated t-test as an opt-in `method` next to Welch (default unchanged), so existing results and the importer behave as before.
+- Decision — Fall back to an unmoderated equal-variance t-test when fewer than three genes can inform the moderated variance prior, so valid small datasets remain analyzable.
 - Decision — Add `analyses.method` through the existing in-place `ALTER TABLE` pattern in `db.py` (generalised helper) instead of Alembic, which is deferred; the column defaults to 'welch'.
 - Decision — Keep zero-variance genes as NaN (excluded from FDR) in the moderated test too, matching the Welch behaviour.
 - Decision — Apply STRING ID mapping at upload time and drop unmapped edges (reporting `n_unmapped`) so stored edge lists always use the dataset's gene symbols.

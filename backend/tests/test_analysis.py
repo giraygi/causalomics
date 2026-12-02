@@ -239,6 +239,48 @@ def test_moderated_t_matches_hand_computation():
     assert p == pytest.approx(2 * stats.t.sf(np.abs(expected_t), 6 + d0))
 
 
+@pytest.mark.parametrize("usable_count", [0, 1, 2])
+def test_moderated_t_falls_back_when_fewer_than_three_genes_are_usable(usable_count):
+    rows = [
+        [1.0, 3.0, 2.0, 6.0],
+        [2.0, 4.0, 5.0, 9.0],
+    ][:usable_count]
+    rows.append([5.0, 5.0, 5.0, 5.0])
+    genes = [f"G{i}" for i in range(len(rows))]
+    expr = pd.DataFrame(
+        rows,
+        index=genes,
+        columns=["a1", "a2", "b1", "b2"],
+    )
+    ann = pd.Series(["A", "A", "B", "B"], index=expr.columns)
+
+    result, _ = differential_expression(
+        expr,
+        ann,
+        log_transform=False,
+        method="moderated",
+    )
+    result = result.set_index("gene")
+
+    assert np.isnan(result.loc[genes[-1], "t_statistic"])
+    assert np.isnan(result.loc[genes[-1], "p_value"])
+    if usable_count:
+        expected = stats.ttest_ind(
+            expr.iloc[:usable_count, 2:].to_numpy(),
+            expr.iloc[:usable_count, :2].to_numpy(),
+            axis=1,
+            equal_var=True,
+        )
+        np.testing.assert_allclose(
+            result.loc[genes[:usable_count], "t_statistic"],
+            expected.statistic,
+        )
+        np.testing.assert_allclose(
+            result.loc[genes[:usable_count], "p_value"],
+            expected.pvalue,
+        )
+
+
 def test_moderation_shrinks_extreme_variances_and_helps_small_n():
     """With 3 vs 3 samples a lucky tiny variance gives a huge ordinary t; moderation tempers it."""
     from app.analysis import moderated_t_test
