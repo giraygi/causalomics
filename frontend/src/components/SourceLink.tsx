@@ -1,6 +1,6 @@
 const sourceVersion = __APP_VERSION__;
 const defaultSourceUrl =
-  `https://github.com/giraygi/causalomics/tree/v${sourceVersion}`;
+  `https://github.com/giraygi/expressionlens/tree/v${sourceVersion}`;
 
 function getSourceUrl(value: string | undefined) {
   const candidate = value?.trim();

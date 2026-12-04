@@ -1,4 +1,4 @@
-# CausalOmics – differential expression web app
+# ExpressionLens – differential expression web app
 
 A small web application that makes a two-group differential expression analysis
 available to users without coding skills:
@@ -24,7 +24,7 @@ Requirements: **Docker** with the Compose plugin (Docker Desktop on macOS/Window
 Nothing else needs to be installed on the host.
 
 ```bash
-git clone <this repository> && cd causalomics-de
+git clone <this repository> && cd expressionlens-de
 docker compose --profile import up --build
 ```
 
@@ -312,7 +312,7 @@ ansible-playbook site.yml --tags clean               # remove this project's Doc
 | --- | --- |
 | `deploy` | optionally installs Docker, fetches the code (`source_mode`: inplace / git / local), writes `.env`, runs `docker compose up --build`, waits for `/api/health` |
 | `import` | runs the importer container (when `run_import: true` or `--tags import`) |
-| `clean_project` | removes only containers, networks and built images labelled `com.causalomics.project=<project_name>`; volumes only with `clean_remove_volumes: true`; tagged `never`, so it runs only with `--tags clean` |
+| `clean_project` | removes only containers, networks and built images labelled `com.expressionlens.project=<project_name>`; volumes only with `clean_remove_volumes: true`; tagged `never`, so it runs only with `--tags clean` |
 
 **`recreate_app_only: true`** rebuilds and force-recreates only `backend` and
 `frontend` (`--no-deps`). The database container and the `pgdata` volume are not

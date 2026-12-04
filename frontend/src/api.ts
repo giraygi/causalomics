@@ -7,7 +7,7 @@ import type {
   Network,
 } from "./types";
 
-const TOKEN_KEY = "causalomics_token";
+const TOKEN_KEY = "expressionlens_token";
 
 export function getToken(): string | null {
   try {

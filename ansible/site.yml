@@ -6,7 +6,7 @@
 #   ansible-playbook site.yml --tags clean             remove this project's Docker artifacts
 # All settings: group_vars/all.yml
 
-- name: CausalOmics differential expression application
+- name: ExpressionLens differential expression application
   hosts: app
   gather_facts: true
   roles:

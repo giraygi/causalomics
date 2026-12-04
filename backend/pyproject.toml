@@ -1,5 +1,5 @@
 [project]
-name = "causalomics-de"
+name = "expressionlens-de"
 version = "1.0.0"
 license = { text = "AGPL-3.0-only" }
 requires-python = ">=3.11"

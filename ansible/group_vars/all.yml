@@ -6,17 +6,17 @@
 # =============================================================================
 
 # --- Project -------------------------------------------------------------------
-project_name: causalomics                 # docker compose project name + resource label
-project_label_key: com.causalomics.project
+project_name: expressionlens                 # docker compose project name + resource label
+project_label_key: com.expressionlens.project
 
 # --- Source of the application ------------------------------------------------
 # inplace: use the repository the playbook is run from (localhost demo, no copy)
 # git:     clone/update git_repo at git_version into deploy_dir (remote servers, CI)
 # local:   copy the repository from the control node into deploy_dir
 source_mode: inplace
-git_repo: "https://gitlab.com/CHANGE-ME/causalomics-de.git"
+git_repo: "https://gitlab.com/CHANGE-ME/expressionlens-de.git"
 git_version: main
-deploy_dir: "{{ ansible_env.HOME }}/causalomics-de"
+deploy_dir: "{{ ansible_env.HOME }}/expressionlens-de"
 local_source_dir: "{{ playbook_dir | dirname }}"
 local_source_items: [backend, frontend, data, docker-compose.yml]
 # directory that holds docker-compose.yml on the target (derived, normally not changed)
@@ -31,8 +31,8 @@ frontend_port: 8080
 backend_port: 8001
 
 # --- Database -----------------------------------------------------------------
-postgres_db: causalomics
-postgres_user: causalomics
+postgres_db: expressionlens
+postgres_user: expressionlens
 postgres_password: change-me              # vault this
 
 # --- Application login --------------------------------------------------------

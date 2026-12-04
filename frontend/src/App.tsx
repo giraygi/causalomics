@@ -26,9 +26,9 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">CO</span>
+          <span className="brand-mark" aria-hidden="true">EL</span>
           <div>
-            <h1>CausalOmics</h1>
+            <h1>ExpressionLens</h1>
             <p>Differential expression workspace</p>
           </div>
         </div>

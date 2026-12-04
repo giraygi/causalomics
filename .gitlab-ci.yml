@@ -56,10 +56,10 @@ backend-test:
     - name: postgres:16-alpine
       alias: postgres
   variables:
-    POSTGRES_DB: causalomics_test
+    POSTGRES_DB: expressionlens_test
     POSTGRES_USER: ci
     POSTGRES_PASSWORD: ci
-    TEST_DATABASE_URL: postgresql+psycopg://ci:ci@postgres:5432/causalomics_test
+    TEST_DATABASE_URL: postgresql+psycopg://ci:ci@postgres:5432/expressionlens_test
   script:
     - cd backend
     - pip install -r requirements-dev.txt

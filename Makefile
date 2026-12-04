@@ -19,13 +19,13 @@ logs:
 test: test-backend test-frontend
 
 test-backend:  ## ruff + pytest inside the backend test image (SQLite in-memory)
-	docker build --target test -t causalomics-backend-test ./backend
-	docker run --rm causalomics-backend-test
-	docker run --rm --label com.causalomics.project=causalomics --mount type=bind,source="$(CURDIR)/scripts",target=/scripts,readonly causalomics-backend-test sh -c 'ruff check /scripts && python -m unittest discover -s /scripts -p "test_ai_review.py"'
+	docker build --target test -t expressionlens-backend-test ./backend
+	docker run --rm expressionlens-backend-test
+	docker run --rm --label com.expressionlens.project=expressionlens --mount type=bind,source="$(CURDIR)/scripts",target=/scripts,readonly expressionlens-backend-test sh -c 'ruff check /scripts && python -m unittest discover -s /scripts -p "test_ai_review.py"'
 
 test-frontend: ## type-check, build the frontend bundle, run Vitest unit tests
-	docker build --label com.causalomics.project=causalomics --target build -t causalomics-frontend-build ./frontend
-	docker run --rm --label com.causalomics.project=causalomics causalomics-frontend-build npm test
+	docker build --label com.expressionlens.project=expressionlens --target build -t expressionlens-frontend-build ./frontend
+	docker run --rm --label com.expressionlens.project=expressionlens expressionlens-frontend-build npm test
 
 smoke:         ## the UI and the proxied API answer
 	curl -fsS $(APP_URL)/ > /dev/null
@@ -39,7 +39,7 @@ verify: test up
 
 clean:         ## remove this project's containers, networks and built images (keeps data)
 	$(COMPOSE) --profile import down --remove-orphans
-	-docker images -q --filter label=com.causalomics.project=$${COMPOSE_PROJECT_NAME:-causalomics} | xargs -r docker rmi -f
+	-docker images -q --filter label=com.expressionlens.project=$${COMPOSE_PROJECT_NAME:-expressionlens} | xargs -r docker rmi -f
 
 clean-all: clean ## additionally delete the database volume
 	$(COMPOSE) --profile import down -v

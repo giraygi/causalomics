@@ -1,4 +1,4 @@
-# CausalOmics take-home – rules for Claude Code
+# ExpressionLens take-home – rules for Claude Code
 
 This repository is a complete first draft that has NOT been run yet. Goal: make it work
 end-to-end without changing the architecture, then polish.
@@ -22,7 +22,7 @@ end-to-end without changing the architecture, then polish.
 - A step is done only when its check passes; show the command output as evidence.
 - If a problem is not solved after 3 attempts, write it under "BLOCKED" in DECISIONS.md and move on.
 - Never run `docker system prune`, `docker volume prune`, `docker volume rm`, `sudo`, or touch
-  Docker resources without the label com.causalomics.project. Never commit `.env` or secrets.
+  Docker resources without the label com.expressionlens.project. Never commit `.env` or secrets.
 - When compacting, keep: current step, open BLOCKED and NEEDS DECISION items, the check
   commands below.
 

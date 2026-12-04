@@ -20,7 +20,7 @@ async def lifespan(_: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
-        title="CausalOmics DE API",
+        title="ExpressionLens DE API",
         description="Upload an expression table and sample annotation, run a two-group "
         "differential expression analysis and explore significant genes as a network.",
         version="1.0.0",

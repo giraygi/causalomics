@@ -11,7 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-COMMENT_MARKER = "<!-- causalomics-ai-review -->"
+COMMENT_MARKER = "<!-- expressionlens-ai-review -->"
 COMMENT_HEADER = f"{COMMENT_MARKER}\n### 🤖 Automated AI Code Review\n\n"
 COMMENT_LIMIT_BYTES = 60_000
 TRUNCATION_NOTICE = "\n\n[Review truncated to fit the comment size limit.]"

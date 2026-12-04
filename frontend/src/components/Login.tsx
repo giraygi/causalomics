@@ -26,9 +26,9 @@ export default function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
     <div className="login">
       <form className="card" onSubmit={submit}>
         <div className="login-brand">
-          <span className="brand-mark" aria-hidden="true">CO</span>
+          <span className="brand-mark" aria-hidden="true">EL</span>
           <div>
-            <h1>CausalOmics</h1>
+            <h1>ExpressionLens</h1>
             <p className="muted">Differential expression analysis</p>
           </div>
         </div>

@@ -8,7 +8,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    database_url: str = "postgresql+psycopg://causalomics:causalomics@db:5432/causalomics"
+    database_url: str = "postgresql+psycopg://expressionlens:expressionlens@db:5432/expressionlens"
 
     # Single-user login. Defaults are for local development only.
     app_username: str = "admin"
